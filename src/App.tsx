@@ -21,6 +21,7 @@ import {
   inferItemGroup,
   ITEM_GROUP_LABELS,
   metaKey,
+  REGION_TIER_LABELS,
   STATUS_LABELS,
   type AnimalDefinition,
   type AnimalKind,
@@ -36,6 +37,8 @@ import {
   type OutfitDefinition,
   type ProductionStatus,
   type RecipeDefinition,
+  type RegionDefinition,
+  type RegionTier,
   type StorySceneDefinition,
   type StudioBundle,
 } from './types/schema';
@@ -49,6 +52,7 @@ import {
   validateNpc,
   validateOutfit,
   validateRecipe,
+  validateRegion,
   validateStory,
 } from './utils/validation';
 
@@ -198,6 +202,18 @@ function createBlankRecord(category: CategoryId, presetGroup?: string): Editable
           },
         ],
       } satisfies BossDefinition;
+    case 'regions':
+      return {
+        id: '',
+        name: '',
+        tier: (presetGroup as RegionTier | undefined) ?? 'vung_1_khoi_dau',
+        recommendedGearTier: 'Bậc 1 · Gỗ & Đá',
+        weatherModes: ['Nắng', 'Mưa'],
+        unlockCondition: '',
+        description: '',
+        resources: [],
+        bossIds: [],
+      } satisfies RegionDefinition;
   }
 }
 
@@ -275,7 +291,7 @@ export function App() {
   }, [loadFromAdapter]);
 
   const counts = useMemo<Record<CategoryId, number>>(() => {
-    if (!bundle) return { items: 0, cook: 0, craft: 0, outfits: 0, npcs: 0, animals: 0, bosses: 0, stories: 0 };
+    if (!bundle) return { items: 0, cook: 0, craft: 0, outfits: 0, npcs: 0, animals: 0, bosses: 0, regions: 0, stories: 0 };
     return {
       items: bundle.items.items.length,
       cook: bundle.recipes.recipes.filter((r) => r.kind === 1).length,
@@ -284,6 +300,7 @@ export function App() {
       npcs: bundle.npcs.npcs.length,
       animals: bundle.animals.animals.length,
       bosses: bundle.bosses?.bosses?.length ?? 0,
+      regions: bundle.regions?.regions?.length ?? 0,
       stories: bundle.stories?.stories?.length ?? 0,
     };
   }, [bundle]);
@@ -364,6 +381,15 @@ export function App() {
           record: x,
         }));
         break;
+      case 'regions':
+        list = (bundle.regions?.regions ?? []).map((x) => ({
+          id: x.id,
+          title: x.name,
+          subtitle: `${x.recommendedGearTier} · ${x.bossIds.length} Boss`,
+          groupKey: x.tier ?? 'vung_1_khoi_dau',
+          record: x,
+        }));
+        break;
     }
 
     const q = search.trim().toLowerCase();
@@ -397,7 +423,7 @@ export function App() {
 
   const groupedSections = useMemo(() => {
     if (category === 'items') {
-      const order: ItemGroup[] = ['seed', 'crop', 'material', 'food', 'tool', 'other'];
+      const order: ItemGroup[] = ['seed', 'crop', 'material', 'boss_drop', 'region_drop', 'food', 'tool', 'other'];
       return order
         .filter((key) => groupFilter === 'all' || groupFilter === key)
         .map((key) => ({
@@ -433,6 +459,16 @@ export function App() {
         .map((key) => ({
           key,
           label: BOSS_TIER_LABELS[key],
+          rows: rows.filter((r) => r.groupKey === key),
+        }));
+    }
+    if (category === 'regions') {
+      const order = Object.keys(REGION_TIER_LABELS) as RegionTier[];
+      return order
+        .filter((key) => groupFilter === 'all' || groupFilter === key)
+        .map((key) => ({
+          key,
+          label: REGION_TIER_LABELS[key],
           rows: rows.filter((r) => r.groupKey === key),
         }));
     }
@@ -552,6 +588,18 @@ export function App() {
         nextBundle = { ...bundle, bosses: { bosses: list } };
         datasetKey = 'bosses';
       }
+    } else if (category === 'regions') {
+      const region = draft as RegionDefinition;
+      const existingRegions = bundle.regions?.regions ?? [];
+      err = validateRegion(region, existingRegions, isNew ? undefined : selectedId ?? undefined);
+      if (!err) {
+        newId = region.id;
+        const list = isNew
+          ? [...existingRegions, region]
+          : existingRegions.map((x) => (x.id === selectedId ? region : x));
+        nextBundle = { ...bundle, regions: { regions: list } };
+        datasetKey = 'regions';
+      }
     }
 
     if (err) {
@@ -614,6 +662,9 @@ export function App() {
     } else if (category === 'bosses') {
       nextBundle = { ...bundle, bosses: { bosses: (bundle.bosses?.bosses ?? []).filter((x) => x.id !== selectedId) } };
       datasetKey = 'bosses';
+    } else if (category === 'regions') {
+      nextBundle = { ...bundle, regions: { regions: (bundle.regions?.regions ?? []).filter((x) => x.id !== selectedId) } };
+      datasetKey = 'regions';
     }
 
     const nextEntries = { ...bundle.meta.entries };
@@ -703,7 +754,7 @@ export function App() {
               <option value="ready">Đã có trong Unity</option>
             </select>
 
-            {(category === 'items' || category === 'animals' || category === 'cook' || category === 'bosses') && (
+            {(category === 'items' || category === 'animals' || category === 'cook' || category === 'bosses' || category === 'regions') && (
               <select
                 className="filter-select"
                 value={groupFilter}
@@ -728,11 +779,17 @@ export function App() {
                             {BOSS_TIER_LABELS[t]}
                           </option>
                         ))
-                      : (Object.keys(COOK_GROUP_LABELS) as CookGroup[]).map((c) => (
-                          <option key={c} value={c}>
-                            {COOK_GROUP_LABELS[c]}
-                          </option>
-                        ))}
+                      : category === 'regions'
+                        ? (Object.keys(REGION_TIER_LABELS) as RegionTier[]).map((r) => (
+                            <option key={r} value={r}>
+                              {REGION_TIER_LABELS[r]}
+                            </option>
+                          ))
+                        : (Object.keys(COOK_GROUP_LABELS) as CookGroup[]).map((c) => (
+                            <option key={c} value={c}>
+                              {COOK_GROUP_LABELS[c]}
+                            </option>
+                          ))}
               </select>
             )}
           </div>

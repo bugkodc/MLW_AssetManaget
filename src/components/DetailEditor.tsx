@@ -9,6 +9,7 @@ import {
   EMOTION_LABELS,
   inferItemGroup,
   ITEM_GROUP_LABELS,
+  REGION_TIER_LABELS,
   type AnimalDefinition,
   type AnimalKind,
   type AssetManifestEntry,
@@ -24,6 +25,8 @@ import {
   type NpcDefinition,
   type OutfitDefinition,
   type RecipeDefinition,
+  type RegionDefinition,
+  type RegionTier,
   type StorySceneDefinition,
 } from '../types/schema';
 import { aggregateGridToInputs, emptyCraftGrid, normalizeCraftGrid, slugifyId } from '../utils/validation';
@@ -37,7 +40,8 @@ export type EditableRecord =
   | NpcDefinition
   | AnimalDefinition
   | StorySceneDefinition
-  | BossDefinition;
+  | BossDefinition
+  | RegionDefinition;
 
 interface DetailEditorProps {
   category: CategoryId;
@@ -88,7 +92,7 @@ export function DetailEditor({
       ? (record as ItemDefinition).itemId
       : category === 'animals'
         ? (record as AnimalDefinition).species
-        : (record as RecipeDefinition | OutfitDefinition | NpcDefinition | StorySceneDefinition | BossDefinition).id;
+        : (record as RecipeDefinition | OutfitDefinition | NpcDefinition | StorySceneDefinition | BossDefinition | RegionDefinition).id;
 
   const heading =
     category === 'items'
@@ -101,9 +105,11 @@ export function DetailEditor({
             ? (record as AnimalDefinition).displayName || 'Sinh vật mới'
             : category === 'bosses'
               ? (record as BossDefinition).name || 'Boss mới'
-              : category === 'stories'
-                ? (record as StorySceneDefinition).title || 'Cảnh cốt truyện mới'
-                : (record as RecipeDefinition).displayName || 'Công thức mới';
+              : category === 'regions'
+                ? (record as RegionDefinition).name || 'Vùng đất mới'
+                : category === 'stories'
+                  ? (record as StorySceneDefinition).title || 'Cảnh cốt truyện mới'
+                  : (record as RecipeDefinition).displayName || 'Công thức mới';
 
   return (
     <div className="detail-wrap">
@@ -171,6 +177,15 @@ export function DetailEditor({
       {category === 'bosses' && (
         <BossForm
           boss={record as BossDefinition}
+          isNew={isNew}
+          allItems={allItems}
+          onChange={onChangeRecord}
+        />
+      )}
+
+      {category === 'regions' && (
+        <RegionForm
+          region={record as RegionDefinition}
           isNew={isNew}
           allItems={allItems}
           onChange={onChangeRecord}
@@ -1722,5 +1737,153 @@ function BossForm({
         </div>
       </section>
     </>
+  );
+}
+
+function RegionForm({
+  region,
+  isNew,
+  allItems,
+  onChange,
+}: {
+  region: RegionDefinition;
+  isNew: boolean;
+  allItems: ItemDefinition[];
+  onChange: (next: RegionDefinition) => void;
+}) {
+  return (
+    <section className="card">
+      <h3 className="card-title">Thông tin Vùng đất (Biome)</h3>
+      <div className="grid-3">
+        <div className="field">
+          <label>Tên vùng đất</label>
+          <input
+            className="input"
+            value={region.name}
+            onChange={(e) => {
+              const name = e.target.value;
+              onChange({
+                ...region,
+                name,
+                ...(isNew && !region.id ? { id: 'region_' + slugifyId(name) } : {}),
+              });
+            }}
+          />
+        </div>
+        <div className="field">
+          <label>Region ID</label>
+          <input
+            className="input"
+            value={region.id}
+            onChange={(e) => onChange({ ...region, id: e.target.value.trim() })}
+          />
+        </div>
+        <div className="field">
+          <label>Cấp độ vùng</label>
+          <select
+            className="select"
+            value={region.tier}
+            onChange={(e) => onChange({ ...region, tier: e.target.value as RegionTier })}
+          >
+            {(Object.keys(REGION_TIER_LABELS) as RegionTier[]).map((t) => (
+              <option key={t} value={t}>
+                {REGION_TIER_LABELS[t]}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="grid-2">
+        <div className="field">
+          <label>Bậc trang bị khuyến nghị</label>
+          <input
+            className="input"
+            placeholder="vd: Bậc 3 · Sắt & Gỗ Thiết Mộc"
+            value={region.recommendedGearTier}
+            onChange={(e) => onChange({ ...region, recommendedGearTier: e.target.value })}
+          />
+        </div>
+        <div className="field">
+          <label>Điều kiện mở khóa</label>
+          <input
+            className="input"
+            placeholder="vd: Hạ Boss Hollowroot hoặc rèn Cuốc Đồng"
+            value={region.unlockCondition}
+            onChange={(e) => onChange({ ...region, unlockCondition: e.target.value })}
+          />
+        </div>
+      </div>
+
+      <div className="field">
+        <label>Thời tiết đặc trưng (cách nhau bằng dấu phẩy)</label>
+        <input
+          className="input"
+          placeholder="vd: Nắng, Mưa rào, Sương mù, Tuyết rơi"
+          value={region.weatherModes.join(', ')}
+          onChange={(e) =>
+            onChange({
+              ...region,
+              weatherModes: e.target.value
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean),
+            })
+          }
+        />
+      </div>
+
+      <div className="field">
+        <label>Mô tả bối cảnh & Quy luật sinh thái</label>
+        <textarea
+          className="textarea"
+          value={region.description}
+          onChange={(e) => onChange({ ...region, description: e.target.value })}
+        />
+      </div>
+
+      <div className="field">
+        <label>Tài nguyên & Khoáng thạch trong vùng (Item IDs, cách nhau bằng dấu phẩy)</label>
+        <input
+          className="input"
+          list="mlw-region-items"
+          value={region.resources.join(', ')}
+          onChange={(e) =>
+            onChange({
+              ...region,
+              resources: e.target.value
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean),
+            })
+          }
+        />
+        <datalist id="mlw-region-items">
+          {allItems.map((i) => (
+            <option key={i.itemId} value={i.itemId}>
+              {i.displayName}
+            </option>
+          ))}
+        </datalist>
+      </div>
+
+      <div className="field">
+        <label>Boss thuộc vùng này (Boss IDs, cách nhau bằng dấu phẩy)</label>
+        <input
+          className="input"
+          placeholder="vd: boss_hollowroot, boss_thorn_orb"
+          value={region.bossIds.join(', ')}
+          onChange={(e) =>
+            onChange({
+              ...region,
+              bossIds: e.target.value
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean),
+            })
+          }
+        />
+      </div>
+    </section>
   );
 }

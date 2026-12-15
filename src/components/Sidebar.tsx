@@ -4,6 +4,7 @@ import {
   Download,
   Github,
   Hammer,
+  Map as MapIcon,
   Package,
   PawPrint,
   RefreshCw,
@@ -33,10 +34,11 @@ const ICONS: Record<CategoryId, typeof Package> = {
   npcs: Users,
   animals: PawPrint,
   bosses: Skull,
+  regions: MapIcon,
   stories: BookOpen,
 };
 
-const ORDER: CategoryId[] = ['items', 'cook', 'craft', 'outfits', 'npcs', 'animals', 'bosses', 'stories'];
+const ORDER: CategoryId[] = ['items', 'cook', 'craft', 'outfits', 'npcs', 'animals', 'bosses', 'regions', 'stories'];
 
 export function Sidebar({
   activeCategory,

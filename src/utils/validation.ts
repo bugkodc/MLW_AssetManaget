@@ -8,6 +8,7 @@ import type {
   NpcDefinition,
   OutfitDefinition,
   RecipeDefinition,
+  RegionDefinition,
   StorySceneDefinition,
   StudioBundle,
 } from '../types/schema';
@@ -118,6 +119,13 @@ export function validateBoss(boss: BossDefinition, all: BossDefinition[], origin
   return null;
 }
 
+export function validateRegion(region: RegionDefinition, all: RegionDefinition[], originalId?: string): string | null {
+  if (!region.id.trim() || !/^[a-z0-9_]+$/.test(region.id)) return 'ID vùng đất không hợp lệ (chữ thường, số, _).';
+  if (!region.name.trim()) return 'Tên vùng đất không được để trống.';
+  if (all.some((x) => x.id === region.id && x.id !== originalId)) return `ID vùng "${region.id}" đã tồn tại.`;
+  return null;
+}
+
 export function downloadJson(filename: string, data: unknown): void {
   const blob = new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -138,6 +146,7 @@ export function exportFilenameForCategory(category: CategoryId): string {
     case 'animals': return 'VillageAnimals.json';
     case 'stories': return 'VillageStories.json';
     case 'bosses': return 'VillageBosses.json';
+    case 'regions': return 'VillageRegions.json';
   }
 }
 
@@ -151,5 +160,6 @@ export function datasetPayloadForCategory(category: CategoryId, bundle: StudioBu
     case 'animals': return bundle.animals;
     case 'stories': return bundle.stories;
     case 'bosses': return bundle.bosses;
+    case 'regions': return bundle.regions;
   }
 }

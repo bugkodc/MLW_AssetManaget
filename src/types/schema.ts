@@ -1,8 +1,8 @@
-export type CategoryId = 'items' | 'cook' | 'craft' | 'outfits' | 'npcs' | 'animals' | 'bosses' | 'stories';
+export type CategoryId = 'items' | 'cook' | 'craft' | 'outfits' | 'npcs' | 'animals' | 'bosses' | 'regions' | 'stories';
 
 export type ProductionStatus = 'idea' | 'concept' | 'modeling' | 'ready';
 
-export type ItemGroup = 'seed' | 'crop' | 'material' | 'food' | 'tool' | 'other';
+export type ItemGroup = 'seed' | 'crop' | 'material' | 'boss_drop' | 'region_drop' | 'food' | 'tool' | 'other';
 
 export interface ItemDefinition {
   itemId: string;
@@ -19,9 +19,11 @@ export interface ItemDefinition {
 export const ITEM_GROUP_LABELS: Record<ItemGroup, string> = {
   seed: 'Hạt giống',
   crop: 'Nông sản & Thủy sản',
-  material: 'Nguyên liệu & Khoáng sản',
+  material: 'Gỗ, Đá & Khoáng thạch',
+  boss_drop: 'Vật phẩm từ Boss',
+  region_drop: 'Đặc sản Vùng đất',
   food: 'Món ăn & Đồ uống',
-  tool: 'Nông cụ & Dụng cụ',
+  tool: 'Công cụ & Vũ khí',
   other: 'Khác',
 };
 
@@ -261,6 +263,27 @@ export interface StudioMetaFile {
   entries: Record<string, ConceptMetaEntry>;
 }
 
+export type RegionTier = 'vung_1_khoi_dau' | 'vung_2_rung_dam' | 'vung_3_hang_nui' | 'vung_4_huyen_thoai';
+
+export interface RegionDefinition {
+  id: string;
+  name: string;
+  tier: RegionTier;
+  recommendedGearTier: string;
+  weatherModes: string[];
+  unlockCondition: string;
+  description: string;
+  resources: string[];
+  bossIds: string[];
+}
+
+export const REGION_TIER_LABELS: Record<RegionTier, string> = {
+  vung_1_khoi_dau: 'Vùng 1 · Khởi Đầu',
+  vung_2_rung_dam: 'Vùng 2 · Rừng & Đầm Sương',
+  vung_3_hang_nui: 'Vùng 3 · Hang Sâu & Biển',
+  vung_4_huyen_thoai: 'Vùng 4 · Huyền Thoại',
+};
+
 export interface StudioBundle {
   items: { items: ItemDefinition[] };
   recipes: { recipes: RecipeDefinition[] };
@@ -269,11 +292,12 @@ export interface StudioBundle {
   animals: { animals: AnimalDefinition[] };
   stories: { stories: StorySceneDefinition[] };
   bosses: { bosses: BossDefinition[] };
+  regions: { regions: RegionDefinition[] };
   meta: StudioMetaFile;
   manifest: AssetManifestEntry[];
 }
 
-export type DatasetKey = 'items' | 'recipes' | 'outfits' | 'npcs' | 'animals' | 'stories' | 'bosses' | 'meta';
+export type DatasetKey = 'items' | 'recipes' | 'outfits' | 'npcs' | 'animals' | 'stories' | 'bosses' | 'regions' | 'meta';
 
 export const CATEGORY_LABELS: Record<CategoryId, string> = {
   items: 'Items',
@@ -283,6 +307,7 @@ export const CATEGORY_LABELS: Record<CategoryId, string> = {
   npcs: 'NPC',
   animals: 'Động vật & Côn trùng',
   bosses: 'Boss & Skill Boss',
+  regions: 'Vùng đất (Biomes)',
   stories: 'Cốt truyện & Thoại',
 };
 

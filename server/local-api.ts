@@ -12,6 +12,7 @@ const ALLOWED_DATASETS: Record<string, string> = {
   animals: 'MLW-Unity/Assets/MLW/Resources/VillageAnimals.json',
   stories: 'MLW-Unity/Assets/MLW/Resources/VillageStories.json',
   bosses: 'MLW-Unity/Assets/MLW/Resources/VillageBosses.json',
+  regions: 'MLW-Unity/Assets/MLW/Resources/VillageRegions.json',
   meta: 'MLW-managerAsset/data/studio-meta.json',
   manifest: 'MLW-Unity/Assets/MLW/Data/AssetManifest.json',
 };
