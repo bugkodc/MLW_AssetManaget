@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   ChefHat,
   Download,
   Github,
@@ -30,9 +31,10 @@ const ICONS: Record<CategoryId, typeof Package> = {
   outfits: Shirt,
   npcs: Users,
   animals: PawPrint,
+  stories: BookOpen,
 };
 
-const ORDER: CategoryId[] = ['items', 'cook', 'craft', 'outfits', 'npcs', 'animals'];
+const ORDER: CategoryId[] = ['items', 'cook', 'craft', 'outfits', 'npcs', 'animals', 'stories'];
 
 export function Sidebar({
   activeCategory,

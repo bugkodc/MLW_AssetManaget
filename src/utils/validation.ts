@@ -5,6 +5,7 @@ import type {
   NpcDefinition,
   OutfitDefinition,
   RecipeDefinition,
+  StorySceneDefinition,
   StudioBundle,
 } from '../types/schema';
 
@@ -60,9 +61,16 @@ export function validateNpc(npc: NpcDefinition, all: NpcDefinition[], originalId
 
 export function validateAnimal(animal: AnimalDefinition, all: AnimalDefinition[], originalSpecies?: string): string | null {
   if (!animal.species.trim() || !/^[a-z0-9_]+$/.test(animal.species)) return 'Mã loài (species) không hợp lệ.';
-  if (!animal.displayName.trim()) return 'Tên động vật không được để trống.';
+  if (!animal.displayName.trim()) return 'Tên sinh vật không được để trống.';
   if (animal.wanderRadius <= 0 || animal.moveSpeed <= 0) return 'Bán kính di chuyển và tốc độ phải > 0.';
   if (all.some((x) => x.species === animal.species && x.species !== originalSpecies)) return `Loài "${animal.species}" đã tồn tại.`;
+  return null;
+}
+
+export function validateStory(story: StorySceneDefinition, all: StorySceneDefinition[], originalId?: string): string | null {
+  if (!story.id.trim() || !/^[a-z0-9_]+$/.test(story.id)) return 'ID cảnh cốt truyện không hợp lệ (chữ thường, số, _).';
+  if (!story.title.trim()) return 'Tiêu đề cảnh cốt truyện không được để trống.';
+  if (all.some((x) => x.id === story.id && x.id !== originalId)) return `ID "${story.id}" đã tồn tại.`;
   return null;
 }
 
@@ -84,6 +92,7 @@ export function exportFilenameForCategory(category: CategoryId): string {
     case 'outfits': return 'VillageOutfits.json';
     case 'npcs': return 'VillageNpcs.json';
     case 'animals': return 'VillageAnimals.json';
+    case 'stories': return 'VillageStories.json';
   }
 }
 
@@ -95,5 +104,6 @@ export function datasetPayloadForCategory(category: CategoryId, bundle: StudioBu
     case 'outfits': return bundle.outfits;
     case 'npcs': return bundle.npcs;
     case 'animals': return bundle.animals;
+    case 'stories': return bundle.stories;
   }
 }

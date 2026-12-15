@@ -1,16 +1,20 @@
-import { Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react';
 import type { StorageAdapter } from '../adapters/storage';
-import type {
-  AnimalDefinition,
-  AssetManifestEntry,
-  CategoryId,
-  ConceptMetaEntry,
-  ItemDefinition,
-  NpcDefinition,
-  OutfitDefinition,
-  RecipeDefinition,
+import {
+  EMOTION_LABELS,
+  type AnimalDefinition,
+  type AssetManifestEntry,
+  type CategoryId,
+  type ConceptMetaEntry,
+  type DialogueEmotion,
+  type ItemDefinition,
+  type NpcDefinition,
+  type OutfitDefinition,
+  type RecipeDefinition,
+  type StorySceneDefinition,
 } from '../types/schema';
 import { slugifyId } from '../utils/validation';
+import { AnimationPlanSection } from './AnimationPlanSection';
 import { ConceptArtSection } from './ConceptArtSection';
 
 export type EditableRecord =
@@ -18,7 +22,8 @@ export type EditableRecord =
   | RecipeDefinition
   | OutfitDefinition
   | NpcDefinition
-  | AnimalDefinition;
+  | AnimalDefinition
+  | StorySceneDefinition;
 
 interface DetailEditorProps {
   category: CategoryId;
@@ -28,6 +33,8 @@ interface DetailEditorProps {
   saving: boolean;
   error: string | null;
   allItems: ItemDefinition[];
+  allNpcs: NpcDefinition[];
+  allAnimals: AnimalDefinition[];
   manifest: AssetManifestEntry[];
   meta: ConceptMetaEntry;
   adapter: StorageAdapter | null;
@@ -51,6 +58,8 @@ export function DetailEditor({
   saving,
   error,
   allItems,
+  allNpcs,
+  allAnimals,
   manifest,
   meta,
   adapter,
@@ -65,7 +74,7 @@ export function DetailEditor({
       ? (record as ItemDefinition).itemId
       : category === 'animals'
         ? (record as AnimalDefinition).species
-        : (record as RecipeDefinition | OutfitDefinition | NpcDefinition).id;
+        : (record as RecipeDefinition | OutfitDefinition | NpcDefinition | StorySceneDefinition).id;
 
   const heading =
     category === 'items'
@@ -75,8 +84,10 @@ export function DetailEditor({
         : category === 'npcs'
           ? (record as NpcDefinition).name || 'NPC mới'
           : category === 'animals'
-            ? (record as AnimalDefinition).displayName || 'Động vật mới'
-            : (record as RecipeDefinition).displayName || 'Công thức mới';
+            ? (record as AnimalDefinition).displayName || 'Sinh vật mới'
+            : category === 'stories'
+              ? (record as StorySceneDefinition).title || 'Cảnh cốt truyện mới'
+              : (record as RecipeDefinition).displayName || 'Công thức mới';
 
   return (
     <div className="detail-wrap">
@@ -130,6 +141,18 @@ export function DetailEditor({
           onChange={onChangeRecord}
         />
       )}
+
+      {category === 'stories' && (
+        <StoryForm
+          story={record as StorySceneDefinition}
+          isNew={isNew}
+          allNpcs={allNpcs}
+          allAnimals={allAnimals}
+          onChange={onChangeRecord}
+        />
+      )}
+
+      <AnimationPlanSection category={category} meta={meta} onChangeMeta={onChangeMeta} />
 
       <ConceptArtSection
         category={category}
@@ -706,8 +729,8 @@ function AnimalForm({
 }) {
   return (
     <section className="card">
-      <h3 className="card-title">Thông số Động vật</h3>
-      <div className="grid-2">
+      <h3 className="card-title">Thông số Động vật & Côn trùng</h3>
+      <div className="grid-3">
         <div className="field">
           <label>Tên hiển thị</label>
           <input
@@ -730,6 +753,17 @@ function AnimalForm({
             value={animal.species}
             onChange={(e) => onChange({ ...animal, species: e.target.value.trim() })}
           />
+        </div>
+        <div className="field">
+          <label>Phân loại</label>
+          <select
+            className="select"
+            value={animal.kind ?? 'animal'}
+            onChange={(e) => onChange({ ...animal, kind: e.target.value as 'animal' | 'critter' })}
+          >
+            <option value="animal">Động vật</option>
+            <option value="critter">Côn trùng / Sinh vật nhỏ</option>
+          </select>
         </div>
       </div>
 
@@ -829,5 +863,239 @@ function AnimalForm({
         </div>
       </div>
     </section>
+  );
+}
+
+const EMOTIONS: DialogueEmotion[] = ['binh_thuong', 'vui', 'ngac_nhien', 'buon', 'tuc_gian', 'suy_nghi'];
+
+function StoryForm({
+  story,
+  isNew,
+  allNpcs,
+  allAnimals,
+  onChange,
+}: {
+  story: StorySceneDefinition;
+  isNew: boolean;
+  allNpcs: NpcDefinition[];
+  allAnimals: AnimalDefinition[];
+  onChange: (next: StorySceneDefinition) => void;
+}) {
+  const speakers = [
+    { id: 'player', name: 'Nhân vật chính (Player)' },
+    { id: 'narrator', name: 'Dẫn chuyện' },
+    ...allNpcs.map((n) => ({ id: `npc:${n.id}`, name: `NPC · ${n.name}` })),
+    ...allAnimals.map((a) => ({ id: `animal:${a.species}`, name: `Sinh vật · ${a.displayName}` })),
+  ];
+
+  const speakerNameById = new Map<string, string>([
+    ['player', 'Nhân vật chính'],
+    ['narrator', 'Dẫn chuyện'],
+    ...allNpcs.map((n) => [`npc:${n.id}`, n.name] as const),
+    ...allAnimals.map((a) => [`animal:${a.species}`, a.displayName] as const),
+  ]);
+
+  const updateLine = (index: number, patch: Partial<StorySceneDefinition['lines'][number]>) => {
+    onChange({
+      ...story,
+      lines: story.lines.map((row, idx) => (idx === index ? { ...row, ...patch } : row)),
+    });
+  };
+
+  const moveLine = (index: number, dir: -1 | 1) => {
+    const nextIdx = index + dir;
+    if (nextIdx < 0 || nextIdx >= story.lines.length) return;
+    const copy = [...story.lines];
+    const [moved] = copy.splice(index, 1);
+    copy.splice(nextIdx, 0, moved);
+    onChange({ ...story, lines: copy });
+  };
+
+  return (
+    <>
+      <section className="card">
+        <h3 className="card-title">Thông tin Cảnh cốt truyện</h3>
+        <div className="grid-3">
+          <div className="field">
+            <label>Chương / Nhóm</label>
+            <input
+              className="input"
+              placeholder="vd: Chương 1, Sự kiện mùa xuân"
+              value={story.chapter}
+              onChange={(e) => onChange({ ...story, chapter: e.target.value })}
+            />
+          </div>
+          <div className="field">
+            <label>Tiêu đề cảnh</label>
+            <input
+              className="input"
+              value={story.title}
+              onChange={(e) => {
+                const title = e.target.value;
+                onChange({
+                  ...story,
+                  title,
+                  ...(isNew && !story.id ? { id: slugifyId(title) } : {}),
+                });
+              }}
+            />
+          </div>
+          <div className="field">
+            <label>Scene ID</label>
+            <input
+              className="input"
+              value={story.id}
+              onChange={(e) => onChange({ ...story, id: e.target.value.trim() })}
+            />
+          </div>
+        </div>
+
+        <div className="grid-2">
+          <div className="field">
+            <label>Bối cảnh / Địa điểm</label>
+            <input
+              className="input"
+              placeholder="vd: Sân Nhà Tranh, Bờ Ao, Rừng Cổ"
+              value={story.location}
+              onChange={(e) => onChange({ ...story, location: e.target.value })}
+            />
+          </div>
+          <div className="field">
+            <label>Điều kiện kích hoạt (Trigger)</label>
+            <input
+              className="input"
+              placeholder="vd: Ngày 1 sáng, hoặc sau khi gặp Cô Mai"
+              value={story.trigger}
+              onChange={(e) => onChange({ ...story, trigger: e.target.value })}
+            />
+          </div>
+        </div>
+
+        <div className="field">
+          <label>Tóm tắt diễn biến</label>
+          <textarea
+            className="textarea"
+            placeholder="Mục đích của cảnh này, diễn biến chính, phần thưởng hoặc mở khóa sau cảnh..."
+            value={story.summary}
+            onChange={(e) => onChange({ ...story, summary: e.target.value })}
+          />
+        </div>
+      </section>
+
+      <section className="card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <h3 className="card-title">Kịch bản thoại ({story.lines.length} câu)</h3>
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            onClick={() =>
+              onChange({
+                ...story,
+                lines: [
+                  ...story.lines,
+                  { speakerId: 'player', speakerName: 'Nhân vật chính', emotion: 'binh_thuong', text: '' },
+                ],
+              })
+            }
+          >
+            <Plus size={13} /> Thêm câu thoại
+          </button>
+        </div>
+
+        <div className="dialogue-list">
+          {story.lines.map((line, idx) => (
+            <div key={idx} className="dialogue-item">
+              <div className="dialogue-row-top">
+                <select
+                  className="select"
+                  value={speakers.some((s) => s.id === line.speakerId) ? line.speakerId : 'custom'}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === 'custom') {
+                      updateLine(idx, { speakerId: 'custom', speakerName: '' });
+                    } else {
+                      updateLine(idx, {
+                        speakerId: val,
+                        speakerName: speakerNameById.get(val) ?? val,
+                      });
+                    }
+                  }}
+                >
+                  {speakers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                  <option value="custom">Nhân vật khác (tự nhập)...</option>
+                </select>
+
+                <select
+                  className="select"
+                  value={line.emotion}
+                  onChange={(e) => updateLine(idx, { emotion: e.target.value as DialogueEmotion })}
+                >
+                  {EMOTIONS.map((em) => (
+                    <option key={em} value={em}>
+                      {EMOTION_LABELS[em]}
+                    </option>
+                  ))}
+                </select>
+
+                <div style={{ display: 'flex', gap: 4 }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={idx === 0}
+                    title="Đưa lên"
+                    onClick={() => moveLine(idx, -1)}
+                  >
+                    <ArrowUp size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={idx === story.lines.length - 1}
+                    title="Đưa xuống"
+                    onClick={() => moveLine(idx, 1)}
+                  >
+                    <ArrowDown size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger"
+                    title="Xóa câu thoại"
+                    onClick={() =>
+                      onChange({
+                        ...story,
+                        lines: story.lines.filter((_, i) => i !== idx),
+                      })
+                    }
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              </div>
+
+              {!speakers.some((s) => s.id === line.speakerId) && (
+                <input
+                  className="input"
+                  placeholder="Tên nhân vật nói..."
+                  value={line.speakerName}
+                  onChange={(e) => updateLine(idx, { speakerName: e.target.value })}
+                />
+              )}
+
+              <textarea
+                className="textarea"
+                style={{ minHeight: 58 }}
+                placeholder={`Lời thoại #${idx + 1}...`}
+                value={line.text}
+                onChange={(e) => updateLine(idx, { text: e.target.value })}
+              />
+            </div>
+          ))}
+        </div>
+      </section>
+    </>
   );
 }

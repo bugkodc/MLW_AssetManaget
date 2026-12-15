@@ -1,4 +1,4 @@
-export type CategoryId = 'items' | 'cook' | 'craft' | 'outfits' | 'npcs' | 'animals';
+export type CategoryId = 'items' | 'cook' | 'craft' | 'outfits' | 'npcs' | 'animals' | 'stories';
 
 export type ProductionStatus = 'idea' | 'concept' | 'modeling' | 'ready';
 
@@ -61,6 +61,7 @@ export interface NpcDefinition {
 export interface AnimalDefinition {
   species: string;
   displayName: string;
+  kind?: 'animal' | 'critter';
   prompt: string;
   wanderRadius: number;
   moveSpeed: number;
@@ -69,6 +70,35 @@ export interface AnimalDefinition {
   restoreHp: number;
   restoreStamina: number;
   dropItemId: string;
+}
+
+export type DialogueEmotion = 'binh_thuong' | 'vui' | 'ngac_nhien' | 'buon' | 'tuc_gian' | 'suy_nghi';
+
+export interface DialogueLine {
+  speakerId: string;
+  speakerName: string;
+  emotion: DialogueEmotion;
+  text: string;
+}
+
+export interface StorySceneDefinition {
+  id: string;
+  chapter: string;
+  title: string;
+  location: string;
+  trigger: string;
+  summary: string;
+  lines: DialogueLine[];
+}
+
+export type AnimationStatus = 'idea' | 'blocking' | 'done';
+
+export interface AnimationConcept {
+  name: string;
+  loop: boolean;
+  duration: string;
+  status: AnimationStatus;
+  notes: string;
 }
 
 export interface AssetManifestEntry {
@@ -81,6 +111,7 @@ export interface ConceptMetaEntry {
   status: ProductionStatus;
   modelKey: string;
   conceptImages: string[];
+  animations?: AnimationConcept[];
   notes: string;
   tags: string[];
   updatedAt: string;
@@ -96,19 +127,30 @@ export interface StudioBundle {
   outfits: { outfits: OutfitDefinition[] };
   npcs: { npcs: NpcDefinition[] };
   animals: { animals: AnimalDefinition[] };
+  stories: { stories: StorySceneDefinition[] };
   meta: StudioMetaFile;
   manifest: AssetManifestEntry[];
 }
 
-export type DatasetKey = 'items' | 'recipes' | 'outfits' | 'npcs' | 'animals' | 'meta';
+export type DatasetKey = 'items' | 'recipes' | 'outfits' | 'npcs' | 'animals' | 'stories' | 'meta';
 
 export const CATEGORY_LABELS: Record<CategoryId, string> = {
   items: 'Items',
   cook: 'Nấu ăn',
   craft: 'Craft',
-  outfits: 'Trang phục',
+  outfits: 'Trang phục (Player)',
   npcs: 'NPC',
-  animals: 'Động vật',
+  animals: 'Động vật & Côn trùng',
+  stories: 'Cốt truyện & Thoại',
+};
+
+export const EMOTION_LABELS: Record<DialogueEmotion, string> = {
+  binh_thuong: 'Bình thường',
+  vui: 'Vui vẻ',
+  ngac_nhien: 'Ngạc nhiên',
+  buon: 'Buồn',
+  tuc_gian: 'Tức giận',
+  suy_nghi: 'Suy nghĩ',
 };
 
 export const STATUS_LABELS: Record<ProductionStatus, string> = {

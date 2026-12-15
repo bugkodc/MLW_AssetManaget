@@ -2,7 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { resolveSafeConceptPath } from '../server/local-api';
 import { metaKey } from '../src/types/schema';
-import { slugifyId, validateItem, validateRecipe } from '../src/utils/validation';
+import { slugifyId, validateItem, validateRecipe, validateStory } from '../src/utils/validation';
 
 describe('local-api path safety', () => {
   const root = path.resolve('/tmp/concept-art');
@@ -58,5 +58,20 @@ describe('validation & helpers', () => {
     expect(metaKey('cook', 'cook_pho')).toBe('recipe:cook_pho');
     expect(metaKey('craft', 'craft_grill')).toBe('recipe:craft_grill');
     expect(metaKey('items', 'wood')).toBe('items:wood');
+  });
+
+  it('validates story scenes', () => {
+    const scene = {
+      id: 'ch1_intro',
+      chapter: 'Chương 1',
+      title: 'Khởi đầu',
+      location: 'Sân nhà',
+      trigger: 'Ngày 1',
+      summary: 'Mở đầu',
+      lines: [],
+    };
+    expect(validateStory(scene, [])).toBeNull();
+    expect(validateStory({ ...scene, title: '' }, [])).toContain('không được để trống');
+    expect(validateStory(scene, [scene])).toContain('đã tồn tại');
   });
 });

@@ -508,6 +508,39 @@ textarea {
   align-items: center;
 }
 
+/* Dialogue & Animation Concept */
+.dialogue-list,
+.anim-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dialogue-item,
+.anim-item {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dialogue-row-top {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.anim-row-top {
+  display: grid;
+  grid-template-columns: 1.3fr 0.9fr 0.9fr auto auto;
+  gap: 8px;
+  align-items: center;
+}
+
 /* Concept Art */
 .dropzone {
   border: 1.5px dashed #cbc6b9;

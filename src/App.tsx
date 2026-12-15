@@ -26,6 +26,7 @@ import {
   type OutfitDefinition,
   type ProductionStatus,
   type RecipeDefinition,
+  type StorySceneDefinition,
   type StudioBundle,
 } from './types/schema';
 import {
@@ -37,6 +38,7 @@ import {
   validateNpc,
   validateOutfit,
   validateRecipe,
+  validateStory,
 } from './utils/validation';
 
 interface ListRow {
@@ -117,6 +119,7 @@ function createBlankRecord(category: CategoryId): EditableRecord {
       return {
         species: '',
         displayName: '',
+        kind: 'animal',
         prompt: '[E] Vuốt ve',
         wanderRadius: 2.5,
         moveSpeed: 1.3,
@@ -126,6 +129,16 @@ function createBlankRecord(category: CategoryId): EditableRecord {
         restoreStamina: 5,
         dropItemId: '',
       } satisfies AnimalDefinition;
+    case 'stories':
+      return {
+        id: '',
+        chapter: 'Chương 1',
+        title: '',
+        location: '',
+        trigger: '',
+        summary: '',
+        lines: [{ speakerId: 'player', speakerName: 'Nhân vật chính', emotion: 'binh_thuong', text: '' }],
+      } satisfies StorySceneDefinition;
   }
 }
 
@@ -201,7 +214,7 @@ export function App() {
   }, [loadFromAdapter]);
 
   const counts = useMemo<Record<CategoryId, number>>(() => {
-    if (!bundle) return { items: 0, cook: 0, craft: 0, outfits: 0, npcs: 0, animals: 0 };
+    if (!bundle) return { items: 0, cook: 0, craft: 0, outfits: 0, npcs: 0, animals: 0, stories: 0 };
     return {
       items: bundle.items.items.length,
       cook: bundle.recipes.recipes.filter((r) => r.kind === 1).length,
@@ -209,6 +222,7 @@ export function App() {
       outfits: bundle.outfits.outfits.length,
       npcs: bundle.npcs.npcs.length,
       animals: bundle.animals.animals.length,
+      stories: bundle.stories?.stories?.length ?? 0,
     };
   }, [bundle]);
 
@@ -264,7 +278,15 @@ export function App() {
         list = bundle.animals.animals.map((x) => ({
           id: x.species,
           title: x.displayName,
-          subtitle: `Tốc độ ${x.moveSpeed} · Bán kính ${x.wanderRadius}`,
+          subtitle: `${x.kind === 'critter' ? 'Côn trùng' : 'Động vật'} · Tốc độ ${x.moveSpeed}`,
+          record: x,
+        }));
+        break;
+      case 'stories':
+        list = (bundle.stories?.stories ?? []).map((x) => ({
+          id: x.id,
+          title: x.title,
+          subtitle: `${x.chapter || 'Cốt truyện'} · ${x.lines.length} câu thoại`,
           record: x,
         }));
         break;
@@ -373,6 +395,18 @@ export function App() {
         nextBundle = { ...bundle, animals: { animals: list } };
         datasetKey = 'animals';
       }
+    } else if (category === 'stories') {
+      const story = draft as StorySceneDefinition;
+      const existingStories = bundle.stories?.stories ?? [];
+      err = validateStory(story, existingStories, isNew ? undefined : selectedId ?? undefined);
+      if (!err) {
+        newId = story.id;
+        const list = isNew
+          ? [...existingStories, story]
+          : existingStories.map((x) => (x.id === selectedId ? story : x));
+        nextBundle = { ...bundle, stories: { stories: list } };
+        datasetKey = 'stories';
+      }
     }
 
     if (err) {
@@ -429,6 +463,9 @@ export function App() {
     } else if (category === 'animals') {
       nextBundle = { ...bundle, animals: { animals: bundle.animals.animals.filter((x) => x.species !== selectedId) } };
       datasetKey = 'animals';
+    } else if (category === 'stories') {
+      nextBundle = { ...bundle, stories: { stories: (bundle.stories?.stories ?? []).filter((x) => x.id !== selectedId) } };
+      datasetKey = 'stories';
     }
 
     const nextEntries = { ...bundle.meta.entries };
@@ -573,6 +610,8 @@ export function App() {
             saving={saving}
             error={formError}
             allItems={bundle.items.items}
+            allNpcs={bundle.npcs.npcs}
+            allAnimals={bundle.animals.animals}
             manifest={bundle.manifest}
             meta={draftMeta}
             adapter={adapter}
