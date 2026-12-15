@@ -1,4 +1,4 @@
-export type CategoryId = 'items' | 'cook' | 'craft' | 'outfits' | 'npcs' | 'animals' | 'stories';
+export type CategoryId = 'items' | 'cook' | 'craft' | 'outfits' | 'npcs' | 'animals' | 'bosses' | 'stories';
 
 export type ProductionStatus = 'idea' | 'concept' | 'modeling' | 'ready';
 
@@ -157,6 +157,80 @@ export interface StorySceneDefinition {
   lines: DialogueLine[];
 }
 
+export type BossTier = 'main_boss' | 'mini_boss' | 'unique_weather' | 'elite';
+
+export type BossSkillShape =
+  | 'arc'
+  | 'circle'
+  | 'line'
+  | 'ring'
+  | 'cross'
+  | 'cone'
+  | 'pull'
+  | 'summon'
+  | 'counter'
+  | 'phase_shift';
+
+export interface BossPhaseDefinition {
+  phaseNumber: number;
+  hpThresholdPercent: number;
+  formName: string;
+  formDescription: string;
+  specialRule: string;
+}
+
+export interface BossSkillDefinition {
+  id: string;
+  name: string;
+  minPhase: number;
+  shape: BossSkillShape;
+  minRange: number;
+  maxRange: number;
+  telegraph: number;
+  active: number;
+  recovery: number;
+  cooldown: number;
+  radius: number;
+  width: number;
+  length: number;
+  baseDamage: number;
+  effectNote?: string;
+}
+
+export interface BossDefinition {
+  id: string;
+  name: string;
+  title: string;
+  region: string;
+  tier: BossTier;
+  maxHp: number;
+  moveSpeed: number;
+  lore: string;
+  dropItemIds: string[];
+  phases: BossPhaseDefinition[];
+  skills: BossSkillDefinition[];
+}
+
+export const BOSS_TIER_LABELS: Record<BossTier, string> = {
+  main_boss: 'Main Boss',
+  mini_boss: 'Mini-Boss',
+  unique_weather: 'Unique Thời Tiết',
+  elite: 'Quái Elite',
+};
+
+export const BOSS_SHAPE_LABELS: Record<BossSkillShape, string> = {
+  arc: 'Quạt (arc)',
+  circle: 'Vòng tròn (circle)',
+  line: 'Đường thẳng (line)',
+  ring: 'Vòng rỗng tâm (ring)',
+  cross: 'Chữ thập (cross)',
+  cone: 'Hình nón (cone)',
+  pull: 'Hút vào tâm (pull)',
+  summon: 'Triệu hồi (summon)',
+  counter: 'Phản đòn (counter)',
+  phase_shift: 'Chuyển pha (phase_shift)',
+};
+
 export type AnimationStatus = 'idea' | 'blocking' | 'done';
 
 export interface AnimationConcept {
@@ -194,11 +268,12 @@ export interface StudioBundle {
   npcs: { npcs: NpcDefinition[] };
   animals: { animals: AnimalDefinition[] };
   stories: { stories: StorySceneDefinition[] };
+  bosses: { bosses: BossDefinition[] };
   meta: StudioMetaFile;
   manifest: AssetManifestEntry[];
 }
 
-export type DatasetKey = 'items' | 'recipes' | 'outfits' | 'npcs' | 'animals' | 'stories' | 'meta';
+export type DatasetKey = 'items' | 'recipes' | 'outfits' | 'npcs' | 'animals' | 'stories' | 'bosses' | 'meta';
 
 export const CATEGORY_LABELS: Record<CategoryId, string> = {
   items: 'Items',
@@ -207,6 +282,7 @@ export const CATEGORY_LABELS: Record<CategoryId, string> = {
   outfits: 'Trang phục (Player)',
   npcs: 'NPC',
   animals: 'Động vật & Côn trùng',
+  bosses: 'Boss & Skill Boss',
   stories: 'Cốt truyện & Thoại',
 };
 

@@ -1,5 +1,6 @@
 import type {
   AnimalDefinition,
+  BossDefinition,
   CategoryId,
   CraftGridSlot,
   IngredientStack,
@@ -109,6 +110,14 @@ export function validateStory(story: StorySceneDefinition, all: StorySceneDefini
   return null;
 }
 
+export function validateBoss(boss: BossDefinition, all: BossDefinition[], originalId?: string): string | null {
+  if (!boss.id.trim() || !/^[a-z0-9_]+$/.test(boss.id)) return 'ID Boss không hợp lệ (chữ thường, số, _).';
+  if (!boss.name.trim()) return 'Tên Boss không được để trống.';
+  if (boss.maxHp <= 0) return 'HP tối đa của Boss phải > 0.';
+  if (all.some((x) => x.id === boss.id && x.id !== originalId)) return `ID Boss "${boss.id}" đã tồn tại.`;
+  return null;
+}
+
 export function downloadJson(filename: string, data: unknown): void {
   const blob = new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -128,6 +137,7 @@ export function exportFilenameForCategory(category: CategoryId): string {
     case 'npcs': return 'VillageNpcs.json';
     case 'animals': return 'VillageAnimals.json';
     case 'stories': return 'VillageStories.json';
+    case 'bosses': return 'VillageBosses.json';
   }
 }
 
@@ -140,5 +150,6 @@ export function datasetPayloadForCategory(category: CategoryId, bundle: StudioBu
     case 'npcs': return bundle.npcs;
     case 'animals': return bundle.animals;
     case 'stories': return bundle.stories;
+    case 'bosses': return bundle.bosses;
   }
 }

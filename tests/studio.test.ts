@@ -2,7 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { resolveSafeConceptPath } from '../server/local-api';
 import { metaKey } from '../src/types/schema';
-import { aggregateGridToInputs, emptyCraftGrid, slugifyId, validateItem, validateRecipe, validateStory } from '../src/utils/validation';
+import { aggregateGridToInputs, emptyCraftGrid, slugifyId, validateBoss, validateItem, validateRecipe, validateStory } from '../src/utils/validation';
 
 describe('local-api path safety', () => {
   const root = path.resolve('/tmp/concept-art');
@@ -86,5 +86,24 @@ describe('validation & helpers', () => {
       { itemId: 'wood', alternatives: [], label: 'Gỗ mít', amount: 3 },
       { itemId: 'stone', alternatives: [], label: 'Đá cuội', amount: 1 },
     ]);
+  });
+
+  it('validates boss definitions', () => {
+    const boss = {
+      id: 'boss_test',
+      name: 'Boss Test',
+      title: 'Kẻ Thử Nghiệm',
+      region: 'Rừng Cổ',
+      tier: 'main_boss' as const,
+      maxHp: 1000,
+      moveSpeed: 1.5,
+      lore: '',
+      dropItemIds: [],
+      phases: [],
+      skills: [],
+    };
+    expect(validateBoss(boss, [])).toBeNull();
+    expect(validateBoss({ ...boss, maxHp: 0 }, [])).toContain('HP tối đa');
+    expect(validateBoss(boss, [boss])).toContain('đã tồn tại');
   });
 });

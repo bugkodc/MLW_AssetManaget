@@ -8,6 +8,7 @@ import {
   PawPrint,
   RefreshCw,
   Shirt,
+  Skull,
   Users,
 } from 'lucide-react';
 import type { StorageMode } from '../adapters/storage';
@@ -31,10 +32,11 @@ const ICONS: Record<CategoryId, typeof Package> = {
   outfits: Shirt,
   npcs: Users,
   animals: PawPrint,
+  bosses: Skull,
   stories: BookOpen,
 };
 
-const ORDER: CategoryId[] = ['items', 'cook', 'craft', 'outfits', 'npcs', 'animals', 'stories'];
+const ORDER: CategoryId[] = ['items', 'cook', 'craft', 'outfits', 'npcs', 'animals', 'bosses', 'stories'];
 
 export function Sidebar({
   activeCategory,

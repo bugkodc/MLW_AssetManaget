@@ -7,7 +7,7 @@ interface AnimationPlanSectionProps {
   onChangeMeta: (next: ConceptMetaEntry) => void;
 }
 
-const PRESETS: Record<'outfits' | 'npcs' | 'animals', AnimationConcept[]> = {
+const PRESETS: Record<'outfits' | 'npcs' | 'animals' | 'bosses', AnimationConcept[]> = {
   outfits: [
     { name: 'Idle', loop: true, duration: '1.2s', status: 'idea', notes: 'Thở nhẹ, tay thả lỏng' },
     { name: 'Walk', loop: true, duration: '0.7s', status: 'idea', notes: 'Bước đều, đánh tay nhẹ' },
@@ -27,10 +27,19 @@ const PRESETS: Record<'outfits' | 'npcs' | 'animals', AnimationConcept[]> = {
     { name: 'Eat_Rest', loop: true, duration: '1.5s', status: 'idea', notes: 'Mổ thóc / nằm nghỉ / đậu trên hoa' },
     { name: 'Happy', loop: false, duration: '0.6s', status: 'idea', notes: 'Phản ứng khi người chơi vuốt ve' },
   ],
+  bosses: [
+    { name: 'Idle', loop: true, duration: '1.6s', status: 'idea', notes: 'Thở nặng, tỏa khí chất đe dọa' },
+    { name: 'Move', loop: true, duration: '1.0s', status: 'idea', notes: 'Bước chậm hoặc lướt áp sát' },
+    { name: 'Phase_Shift', loop: false, duration: '1.8s', status: 'idea', notes: 'Gầm rú, chuyển dạng / nứt vỏ lộ Lõi' },
+    { name: 'Skill_Windup', loop: false, duration: '0.7s', status: 'idea', notes: 'Động tác báo đòn (Telegraph) rõ ràng' },
+    { name: 'Skill_Strike', loop: false, duration: '0.3s', status: 'idea', notes: 'Tung đòn chính diện rộng' },
+    { name: 'Staggered', loop: true, duration: '2.5s', status: 'idea', notes: 'Choáng gục khi bị phá trụ / điểm yếu' },
+    { name: 'Death', loop: false, duration: '2.0s', status: 'idea', notes: 'Tan rã / rơi chiến lợi phẩm' },
+  ],
 };
 
 export function AnimationPlanSection({ category, meta, onChangeMeta }: AnimationPlanSectionProps) {
-  if (category !== 'outfits' && category !== 'npcs' && category !== 'animals') return null;
+  if (category !== 'outfits' && category !== 'npcs' && category !== 'animals' && category !== 'bosses') return null;
 
   const animations = meta.animations ?? [];
 

@@ -3,6 +3,8 @@ import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react';
 import type { StorageAdapter } from '../adapters/storage';
 import {
   ANIMAL_KIND_LABELS,
+  BOSS_SHAPE_LABELS,
+  BOSS_TIER_LABELS,
   COOK_GROUP_LABELS,
   EMOTION_LABELS,
   inferItemGroup,
@@ -10,6 +12,9 @@ import {
   type AnimalDefinition,
   type AnimalKind,
   type AssetManifestEntry,
+  type BossDefinition,
+  type BossSkillShape,
+  type BossTier,
   type CategoryId,
   type ConceptMetaEntry,
   type CookGroup,
@@ -31,7 +36,8 @@ export type EditableRecord =
   | OutfitDefinition
   | NpcDefinition
   | AnimalDefinition
-  | StorySceneDefinition;
+  | StorySceneDefinition
+  | BossDefinition;
 
 interface DetailEditorProps {
   category: CategoryId;
@@ -82,7 +88,7 @@ export function DetailEditor({
       ? (record as ItemDefinition).itemId
       : category === 'animals'
         ? (record as AnimalDefinition).species
-        : (record as RecipeDefinition | OutfitDefinition | NpcDefinition | StorySceneDefinition).id;
+        : (record as RecipeDefinition | OutfitDefinition | NpcDefinition | StorySceneDefinition | BossDefinition).id;
 
   const heading =
     category === 'items'
@@ -93,9 +99,11 @@ export function DetailEditor({
           ? (record as NpcDefinition).name || 'NPC mới'
           : category === 'animals'
             ? (record as AnimalDefinition).displayName || 'Sinh vật mới'
-            : category === 'stories'
-              ? (record as StorySceneDefinition).title || 'Cảnh cốt truyện mới'
-              : (record as RecipeDefinition).displayName || 'Công thức mới';
+            : category === 'bosses'
+              ? (record as BossDefinition).name || 'Boss mới'
+              : category === 'stories'
+                ? (record as StorySceneDefinition).title || 'Cảnh cốt truyện mới'
+                : (record as RecipeDefinition).displayName || 'Công thức mới';
 
   return (
     <div className="detail-wrap">
@@ -156,6 +164,15 @@ export function DetailEditor({
           isNew={isNew}
           allNpcs={allNpcs}
           allAnimals={allAnimals}
+          onChange={onChangeRecord}
+        />
+      )}
+
+      {category === 'bosses' && (
+        <BossForm
+          boss={record as BossDefinition}
+          isNew={isNew}
+          allItems={allItems}
           onChange={onChangeRecord}
         />
       )}
@@ -1290,6 +1307,415 @@ function StoryForm({
                 placeholder={`Lời thoại #${idx + 1}...`}
                 value={line.text}
                 onChange={(e) => updateLine(idx, { text: e.target.value })}
+              />
+            </div>
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function BossForm({
+  boss,
+  isNew,
+  allItems,
+  onChange,
+}: {
+  boss: BossDefinition;
+  isNew: boolean;
+  allItems: ItemDefinition[];
+  onChange: (next: BossDefinition) => void;
+}) {
+  const updatePhase = (idx: number, patch: Partial<BossDefinition['phases'][number]>) => {
+    onChange({
+      ...boss,
+      phases: boss.phases.map((p, i) => (i === idx ? { ...p, ...patch } : p)),
+    });
+  };
+
+  const updateSkill = (idx: number, patch: Partial<BossDefinition['skills'][number]>) => {
+    onChange({
+      ...boss,
+      skills: boss.skills.map((s, i) => (i === idx ? { ...s, ...patch } : s)),
+    });
+  };
+
+  return (
+    <>
+      <section className="card">
+        <h3 className="card-title">Thông tin Boss & Cốt truyện</h3>
+        <div className="grid-3">
+          <div className="field">
+            <label>Tên Boss</label>
+            <input
+              className="input"
+              value={boss.name}
+              onChange={(e) => {
+                const name = e.target.value;
+                onChange({
+                  ...boss,
+                  name,
+                  ...(isNew && !boss.id ? { id: 'boss_' + slugifyId(name) } : {}),
+                });
+              }}
+            />
+          </div>
+          <div className="field">
+            <label>Boss ID</label>
+            <input
+              className="input"
+              value={boss.id}
+              onChange={(e) => onChange({ ...boss, id: e.target.value.trim() })}
+            />
+          </div>
+          <div className="field">
+            <label>Cấp bậc</label>
+            <select
+              className="select"
+              value={boss.tier}
+              onChange={(e) => onChange({ ...boss, tier: e.target.value as BossTier })}
+            >
+              {(Object.keys(BOSS_TIER_LABELS) as BossTier[]).map((t) => (
+                <option key={t} value={t}>
+                  {BOSS_TIER_LABELS[t]}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid-3">
+          <div className="field">
+            <label>Danh hiệu</label>
+            <input
+              className="input"
+              placeholder="vd: Kẻ Gác Rễ Ngàn Năm"
+              value={boss.title}
+              onChange={(e) => onChange({ ...boss, title: e.target.value })}
+            />
+          </div>
+          <div className="field">
+            <label>Khu vực / Thời tiết xuất hiện</label>
+            <input
+              className="input"
+              placeholder="vd: Đấu Trường Rừng Cổ, Đêm Tuyết Rơi"
+              value={boss.region}
+              onChange={(e) => onChange({ ...boss, region: e.target.value })}
+            />
+          </div>
+          <div className="grid-2">
+            <div className="field">
+              <label>Max HP</label>
+              <input
+                className="input"
+                type="number"
+                min={1}
+                value={boss.maxHp}
+                onChange={(e) => onChange({ ...boss, maxHp: num(e.target.value, 500) })}
+              />
+            </div>
+            <div className="field">
+              <label>Tốc độ</label>
+              <input
+                className="input"
+                type="number"
+                step="0.1"
+                min={0.1}
+                value={boss.moveSpeed}
+                onChange={(e) => onChange({ ...boss, moveSpeed: num(e.target.value, 1.5) })}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="field">
+          <label>Cốt truyện / Chấp niệm (Lore)</label>
+          <textarea
+            className="textarea"
+            placeholder="Nguồn gốc sinh thái, bi kịch hoặc chấp niệm của Boss..."
+            value={boss.lore}
+            onChange={(e) => onChange({ ...boss, lore: e.target.value })}
+          />
+        </div>
+
+        <div className="field">
+          <label>Chiến lợi phẩm rơi ra (Item IDs, cách nhau bằng dấu phẩy)</label>
+          <input
+            className="input"
+            list="mlw-boss-drops"
+            placeholder="vd: hollowroot_core, ancient_bark, essence"
+            value={boss.dropItemIds.join(', ')}
+            onChange={(e) =>
+              onChange({
+                ...boss,
+                dropItemIds: e.target.value
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              })
+            }
+          />
+          <datalist id="mlw-boss-drops">
+            {allItems.map((i) => (
+              <option key={i.itemId} value={i.itemId}>
+                {i.displayName}
+              </option>
+            ))}
+          </datalist>
+        </div>
+      </section>
+
+      <section className="card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <h3 className="card-title">Các Phase & Chuyển dạng ({boss.phases.length})</h3>
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            onClick={() =>
+              onChange({
+                ...boss,
+                phases: [
+                  ...boss.phases,
+                  {
+                    phaseNumber: boss.phases.length + 1,
+                    hpThresholdPercent: Math.max(10, 100 - boss.phases.length * 35),
+                    formName: '',
+                    formDescription: '',
+                    specialRule: '',
+                  },
+                ],
+              })
+            }
+          >
+            <Plus size={13} /> Thêm Phase
+          </button>
+        </div>
+
+        <div className="dialogue-list">
+          {boss.phases.map((p, idx) => (
+            <div key={idx} className="dialogue-item">
+              <div className="grid-3">
+                <div className="field">
+                  <label>Phase #</label>
+                  <input
+                    className="input"
+                    type="number"
+                    min={1}
+                    value={p.phaseNumber}
+                    onChange={(e) => updatePhase(idx, { phaseNumber: num(e.target.value, idx + 1) })}
+                  />
+                </div>
+                <div className="field">
+                  <label>Mốc kích hoạt (% HP)</label>
+                  <input
+                    className="input"
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={p.hpThresholdPercent}
+                    onChange={(e) => updatePhase(idx, { hpThresholdPercent: num(e.target.value, 50) })}
+                  />
+                </div>
+                <div className="field">
+                  <label>Tên hình thái / Chuyển dạng</label>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <input
+                      className="input"
+                      placeholder="vd: Nứt Vỏ · Lộ Lõi Xanh"
+                      value={p.formName}
+                      onChange={(e) => updatePhase(idx, { formName: e.target.value })}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-danger"
+                      onClick={() =>
+                        onChange({ ...boss, phases: boss.phases.filter((_, i) => i !== idx) })
+                      }
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <input
+                className="input"
+                placeholder="Mô tả chuyển dạng ngoại hình..."
+                value={p.formDescription}
+                onChange={(e) => updatePhase(idx, { formDescription: e.target.value })}
+              />
+              <input
+                className="input"
+                placeholder="Luật đặc biệt / Cách khắc chế trong Phase này..."
+                value={p.specialRule}
+                onChange={(e) => updatePhase(idx, { specialRule: e.target.value })}
+              />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <h3 className="card-title">Bộ Skill Boss ({boss.skills.length} chiêu · khớp Hollowroot.json)</h3>
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            onClick={() =>
+              onChange({
+                ...boss,
+                skills: [
+                  ...boss.skills,
+                  {
+                    id: `SKILL_${String(boss.skills.length + 1).padStart(2, '0')}`,
+                    name: '',
+                    minPhase: 1,
+                    shape: 'circle',
+                    minRange: 0,
+                    maxRange: 90,
+                    telegraph: 0.7,
+                    active: 0.25,
+                    recovery: 0.9,
+                    cooldown: 4.0,
+                    radius: 50,
+                    width: 0,
+                    length: 0,
+                    baseDamage: 28,
+                    effectNote: '',
+                  },
+                ],
+              })
+            }
+          >
+            <Plus size={13} /> Thêm Skill
+          </button>
+        </div>
+
+        <div className="dialogue-list">
+          {boss.skills.map((sk, idx) => (
+            <div key={idx} className="dialogue-item">
+              <div className="grid-3">
+                <div className="field">
+                  <label>Tên Skill</label>
+                  <input
+                    className="input"
+                    value={sk.name}
+                    onChange={(e) => updateSkill(idx, { name: e.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label>Skill ID</label>
+                  <input
+                    className="input"
+                    value={sk.id}
+                    onChange={(e) => updateSkill(idx, { id: e.target.value.trim() })}
+                  />
+                </div>
+                <div className="field">
+                  <label>Hình dạng (Shape)</label>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <select
+                      className="select"
+                      value={sk.shape}
+                      onChange={(e) => updateSkill(idx, { shape: e.target.value as BossSkillShape })}
+                    >
+                      {(Object.keys(BOSS_SHAPE_LABELS) as BossSkillShape[]).map((sh) => (
+                        <option key={sh} value={sh}>
+                          {BOSS_SHAPE_LABELS[sh]}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-danger"
+                      onClick={() =>
+                        onChange({ ...boss, skills: boss.skills.filter((_, i) => i !== idx) })
+                      }
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid-3">
+                <div className="grid-2">
+                  <div className="field">
+                    <label>Min Phase</label>
+                    <input
+                      className="input"
+                      type="number"
+                      min={1}
+                      value={sk.minPhase}
+                      onChange={(e) => updateSkill(idx, { minPhase: num(e.target.value, 1) })}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Sát thương</label>
+                    <input
+                      className="input"
+                      type="number"
+                      min={0}
+                      value={sk.baseDamage}
+                      onChange={(e) => updateSkill(idx, { baseDamage: num(e.target.value) })}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid-2">
+                  <div className="field">
+                    <label>Telegraph (s)</label>
+                    <input
+                      className="input"
+                      type="number"
+                      step="0.05"
+                      min={0}
+                      value={sk.telegraph}
+                      onChange={(e) => updateSkill(idx, { telegraph: num(e.target.value) })}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Cooldown (s)</label>
+                    <input
+                      className="input"
+                      type="number"
+                      step="0.1"
+                      min={0}
+                      value={sk.cooldown}
+                      onChange={(e) => updateSkill(idx, { cooldown: num(e.target.value) })}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid-2">
+                  <div className="field">
+                    <label>Radius</label>
+                    <input
+                      className="input"
+                      type="number"
+                      min={0}
+                      value={sk.radius}
+                      onChange={(e) => updateSkill(idx, { radius: num(e.target.value) })}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Max Range</label>
+                    <input
+                      className="input"
+                      type="number"
+                      min={0}
+                      value={sk.maxRange}
+                      onChange={(e) => updateSkill(idx, { maxRange: num(e.target.value) })}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <input
+                className="input"
+                placeholder="Ghi chú hiệu ứng & cách né / khắc chế..."
+                value={sk.effectNote ?? ''}
+                onChange={(e) => updateSkill(idx, { effectNote: e.target.value })}
               />
             </div>
           ))}

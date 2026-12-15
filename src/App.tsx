@@ -14,6 +14,7 @@ import { GitHubModal } from './components/GitHubModal';
 import { Sidebar } from './components/Sidebar';
 import {
   ANIMAL_KIND_LABELS,
+  BOSS_TIER_LABELS,
   CATEGORY_LABELS,
   COOK_GROUP_LABELS,
   defaultMetaEntry,
@@ -23,6 +24,8 @@ import {
   STATUS_LABELS,
   type AnimalDefinition,
   type AnimalKind,
+  type BossDefinition,
+  type BossTier,
   type CategoryId,
   type ConceptMetaEntry,
   type CookGroup,
@@ -41,6 +44,7 @@ import {
   downloadJson,
   exportFilenameForCategory,
   validateAnimal,
+  validateBoss,
   validateItem,
   validateNpc,
   validateOutfit,
@@ -154,6 +158,46 @@ function createBlankRecord(category: CategoryId, presetGroup?: string): Editable
         summary: '',
         lines: [{ speakerId: 'player', speakerName: 'Nhân vật chính', emotion: 'binh_thuong', text: '' }],
       } satisfies StorySceneDefinition;
+    case 'bosses':
+      return {
+        id: '',
+        name: '',
+        title: '',
+        region: 'Rừng Cổ',
+        tier: (presetGroup as BossTier | undefined) ?? 'main_boss',
+        maxHp: 800,
+        moveSpeed: 1.6,
+        lore: '',
+        dropItemIds: [],
+        phases: [
+          {
+            phaseNumber: 1,
+            hpThresholdPercent: 100,
+            formName: 'Dạng Khởi Đầu',
+            formDescription: '',
+            specialRule: '',
+          },
+        ],
+        skills: [
+          {
+            id: 'SKILL_01',
+            name: 'Đòn Chính',
+            minPhase: 1,
+            shape: 'arc',
+            minRange: 0,
+            maxRange: 70,
+            telegraph: 0.65,
+            active: 0.2,
+            recovery: 0.95,
+            cooldown: 3.0,
+            radius: 60,
+            width: 0,
+            length: 0,
+            baseDamage: 25,
+            effectNote: '',
+          },
+        ],
+      } satisfies BossDefinition;
   }
 }
 
@@ -231,7 +275,7 @@ export function App() {
   }, [loadFromAdapter]);
 
   const counts = useMemo<Record<CategoryId, number>>(() => {
-    if (!bundle) return { items: 0, cook: 0, craft: 0, outfits: 0, npcs: 0, animals: 0, stories: 0 };
+    if (!bundle) return { items: 0, cook: 0, craft: 0, outfits: 0, npcs: 0, animals: 0, bosses: 0, stories: 0 };
     return {
       items: bundle.items.items.length,
       cook: bundle.recipes.recipes.filter((r) => r.kind === 1).length,
@@ -239,6 +283,7 @@ export function App() {
       outfits: bundle.outfits.outfits.length,
       npcs: bundle.npcs.npcs.length,
       animals: bundle.animals.animals.length,
+      bosses: bundle.bosses?.bosses?.length ?? 0,
       stories: bundle.stories?.stories?.length ?? 0,
     };
   }, [bundle]);
@@ -310,6 +355,15 @@ export function App() {
           record: x,
         }));
         break;
+      case 'bosses':
+        list = (bundle.bosses?.bosses ?? []).map((x) => ({
+          id: x.id,
+          title: x.name,
+          subtitle: `${x.maxHp} HP · ${x.phases.length} phase · ${x.skills.length} skill`,
+          groupKey: x.tier ?? 'main_boss',
+          record: x,
+        }));
+        break;
     }
 
     const q = search.trim().toLowerCase();
@@ -369,6 +423,16 @@ export function App() {
         .map((key) => ({
           key,
           label: COOK_GROUP_LABELS[key],
+          rows: rows.filter((r) => r.groupKey === key),
+        }));
+    }
+    if (category === 'bosses') {
+      const order = Object.keys(BOSS_TIER_LABELS) as BossTier[];
+      return order
+        .filter((key) => groupFilter === 'all' || groupFilter === key)
+        .map((key) => ({
+          key,
+          label: BOSS_TIER_LABELS[key],
           rows: rows.filter((r) => r.groupKey === key),
         }));
     }
@@ -476,6 +540,18 @@ export function App() {
         nextBundle = { ...bundle, stories: { stories: list } };
         datasetKey = 'stories';
       }
+    } else if (category === 'bosses') {
+      const boss = draft as BossDefinition;
+      const existingBosses = bundle.bosses?.bosses ?? [];
+      err = validateBoss(boss, existingBosses, isNew ? undefined : selectedId ?? undefined);
+      if (!err) {
+        newId = boss.id;
+        const list = isNew
+          ? [...existingBosses, boss]
+          : existingBosses.map((x) => (x.id === selectedId ? boss : x));
+        nextBundle = { ...bundle, bosses: { bosses: list } };
+        datasetKey = 'bosses';
+      }
     }
 
     if (err) {
@@ -535,6 +611,9 @@ export function App() {
     } else if (category === 'stories') {
       nextBundle = { ...bundle, stories: { stories: (bundle.stories?.stories ?? []).filter((x) => x.id !== selectedId) } };
       datasetKey = 'stories';
+    } else if (category === 'bosses') {
+      nextBundle = { ...bundle, bosses: { bosses: (bundle.bosses?.bosses ?? []).filter((x) => x.id !== selectedId) } };
+      datasetKey = 'bosses';
     }
 
     const nextEntries = { ...bundle.meta.entries };
@@ -624,7 +703,7 @@ export function App() {
               <option value="ready">Đã có trong Unity</option>
             </select>
 
-            {(category === 'items' || category === 'animals' || category === 'cook') && (
+            {(category === 'items' || category === 'animals' || category === 'cook' || category === 'bosses') && (
               <select
                 className="filter-select"
                 value={groupFilter}
@@ -643,11 +722,17 @@ export function App() {
                           {ANIMAL_KIND_LABELS[k]}
                         </option>
                       ))
-                    : (Object.keys(COOK_GROUP_LABELS) as CookGroup[]).map((c) => (
-                        <option key={c} value={c}>
-                          {COOK_GROUP_LABELS[c]}
-                        </option>
-                      ))}
+                    : category === 'bosses'
+                      ? (Object.keys(BOSS_TIER_LABELS) as BossTier[]).map((t) => (
+                          <option key={t} value={t}>
+                            {BOSS_TIER_LABELS[t]}
+                          </option>
+                        ))
+                      : (Object.keys(COOK_GROUP_LABELS) as CookGroup[]).map((c) => (
+                          <option key={c} value={c}>
+                            {COOK_GROUP_LABELS[c]}
+                          </option>
+                        ))}
               </select>
             )}
           </div>

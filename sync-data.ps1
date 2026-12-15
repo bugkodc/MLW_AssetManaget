@@ -15,6 +15,7 @@ $files = @(
   "MLW-Unity\Assets\MLW\Resources\VillageNpcs.json",
   "MLW-Unity\Assets\MLW\Resources\VillageAnimals.json",
   "MLW-Unity\Assets\MLW\Resources\VillageStories.json",
+  "MLW-Unity\Assets\MLW\Resources\VillageBosses.json",
   "MLW-Unity\Assets\MLW\Data\AssetManifest.json",
   "MLW-managerAsset\data\studio-meta.json"
 )
