@@ -1,4 +1,5 @@
 import {
+  Sparkles,
   BookOpen,
   ChefHat,
   Download,
@@ -34,11 +35,12 @@ const ICONS: Record<CategoryId, typeof Package> = {
   npcs: Users,
   animals: PawPrint,
   bosses: Skull,
+  reactions: Sparkles,
   regions: MapIcon,
   stories: BookOpen,
 };
 
-const ORDER: CategoryId[] = ['items', 'cook', 'craft', 'outfits', 'npcs', 'animals', 'bosses', 'regions', 'stories'];
+const ORDER: CategoryId[] = ['items', 'cook', 'craft', 'outfits', 'npcs', 'animals', 'bosses', 'reactions', 'regions', 'stories'];
 
 export function Sidebar({
   activeCategory,

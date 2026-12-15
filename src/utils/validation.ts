@@ -1,3 +1,4 @@
+import { slots, bonuses, toolKinds } from '../types/schema';
 import type {
   AnimalDefinition,
   BossDefinition,
@@ -62,6 +63,13 @@ export function validateItem(item: ItemDefinition, allItems: ItemDefinition[], o
   if (!/^[a-z0-9_]+$/.test(item.itemId)) return 'ID chỉ nên dùng chữ thường, số và dấu gạch dưới (_).';
   if (!item.displayName.trim()) return 'Tên hiển thị không được để trống.';
   if (item.initial < 0 || (item.buyPrice ?? 0) < 0 || item.sellPrice < 0) return 'Số lượng và giá không được âm.';
+  const stats = item.toolStats;
+  if (stats) {
+    if (item.group !== 'tool' || !Object.hasOwn(toolKinds,stats.kind)) return 'Loại công cụ không hợp lệ.';
+    if (!Number.isInteger(stats.tier) || stats.tier < 1 || stats.tier > 7) return 'Bậc công cụ phải từ 1 đến 7.';
+    if (![stats.power,stats.staminaCost].every(x=>Number.isSafeInteger(x) && x>0)) return 'Sức mạnh và thể lực cần là số nguyên dương.';
+    if (![stats.timeReductionPct,stats.bonusChancePct].every(x=>Number.isFinite(x)&&x>=0&&x<=100) || stats.timeReductionPct===100) return 'Kiểm tra tỷ lệ thưởng và giảm thời gian.';
+  }
   const duplicate = allItems.some((x) => x.itemId === item.itemId && x.itemId !== originalId);
   if (duplicate) return `ID "${item.itemId}" đã tồn tại.`;
   return null;
@@ -82,9 +90,25 @@ export function validateRecipe(recipe: RecipeDefinition, allRecipes: RecipeDefin
   return null;
 }
 
-export function validateOutfit(outfit: OutfitDefinition, all: OutfitDefinition[], originalId?: string): string | null {
+export function validateOutfit(outfit: OutfitDefinition, all: OutfitDefinition[], originalId?: string, items?: ItemDefinition[]): string | null {
   if (!outfit.id.trim() || !/^[a-z0-9_]+$/.test(outfit.id)) return 'ID trang phục không hợp lệ (chữ thường, số, _).';
   if (!outfit.title.trim()) return 'Tên trang phục không được để trống.';
+  if (outfit.pieces) {
+    const positive = (n: number) => Number.isSafeInteger(n) && n > 0;
+    if (!positive(outfit.tier ?? 0) || outfit.tier! > 5) return 'Chọn bậc từ 1 đến 5.';
+    if (outfit.pieces.length !== 5 || new Set(outfit.pieces.map(p=>p.slot)).size !== 5)
+      return 'Cần đủ 5 vị trí khác nhau.';
+    for (const p of outfit.pieces) {
+      if (!Object.hasOwn(slots,p.slot) || p.id !== outfit.id+'_'+p.slot || !p.name.trim() || !/^#[a-f0-9]{6}$/i.test(p.color))
+        return 'Kiểm tra ID, tên và màu từng món.';
+      if (!Object.hasOwn(bonuses,p.stat) || !positive(p.value) || !positive(p.buyPrice))
+        return 'Chỉ số và giá mua phải là số nguyên dương.';
+      if (p.inputs.length>9) return "Tối đa 9 nguyên liệu mỗi món.";
+      if (!p.inputs.length || new Set(p.inputs.map(x=>x.itemId)).size !== p.inputs.length ||
+          p.inputs.some(x=>!positive(x.amount) || !x.itemId || (items && !items.some(i=>i.itemId===x.itemId))))
+        return 'Kiểm tra nguyên liệu, số lượng hoặc nguyên liệu trùng ở '+p.name;
+    }
+  }
   if (all.some((x) => x.id === outfit.id && x.id !== originalId)) return `ID "${outfit.id}" đã tồn tại.`;
   return null;
 }
@@ -146,6 +170,7 @@ export function exportFilenameForCategory(category: CategoryId): string {
     case 'animals': return 'VillageAnimals.json';
     case 'stories': return 'VillageStories.json';
     case 'bosses': return 'VillageBosses.json';
+    case 'reactions': return 'VillageReactions.json';
     case 'regions': return 'VillageRegions.json';
   }
 }
@@ -160,6 +185,7 @@ export function datasetPayloadForCategory(category: CategoryId, bundle: StudioBu
     case 'animals': return bundle.animals;
     case 'stories': return bundle.stories;
     case 'bosses': return bundle.bosses;
+    case 'reactions': return bundle.reactions;
     case 'regions': return bundle.regions;
   }
 }

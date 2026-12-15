@@ -1,3 +1,8 @@
+import {ReactionEditor,BossElements} from './ReactionEditor';
+import type {Reaction,ReactionCatalog} from '../types/schema';
+import {ToolStatsPanel} from './ToolStatsPanel';
+import {editableCraftGroups,gridFor} from '../utils/clothingCraft';
+import { Wardrobe } from './Wardrobe';
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react';
 import type { StorageAdapter } from '../adapters/storage';
@@ -32,6 +37,7 @@ import {
 import { aggregateGridToInputs, emptyCraftGrid, normalizeCraftGrid, slugifyId } from '../utils/validation';
 import { AnimationPlanSection } from './AnimationPlanSection';
 import { ConceptArtSection } from './ConceptArtSection';
+import { StoryBookView } from './StoryBookView';
 
 export type EditableRecord =
   | ItemDefinition
@@ -41,15 +47,18 @@ export type EditableRecord =
   | AnimalDefinition
   | StorySceneDefinition
   | BossDefinition
+  | Reaction
   | RegionDefinition;
 
 interface DetailEditorProps {
+  combat:ReactionCatalog;
   category: CategoryId;
   record: EditableRecord;
   isNew: boolean;
   dirty: boolean;
   saving: boolean;
   error: string | null;
+  allOutfits: OutfitDefinition[];
   allItems: ItemDefinition[];
   allNpcs: NpcDefinition[];
   allAnimals: AnimalDefinition[];
@@ -69,12 +78,14 @@ function num(value: string, fallback = 0): number {
 }
 
 export function DetailEditor({
+  combat,
   category,
   record,
   isNew,
   dirty,
   saving,
   error,
+  allOutfits,
   allItems,
   allNpcs,
   allAnimals,
@@ -94,6 +105,8 @@ export function DetailEditor({
         ? (record as AnimalDefinition).species
         : (record as RecipeDefinition | OutfitDefinition | NpcDefinition | StorySceneDefinition | BossDefinition | RegionDefinition).id;
 
+  const linkedItem = category==='items' && allOutfits.some(o=>o.pieces?.some(p=>p.id===entryId));
+  const linkedRecipe = category==='craft' && entryId.startsWith('craft_wear_');
   const heading =
     category === 'items'
       ? (record as ItemDefinition).displayName || 'Item mới'
@@ -103,6 +116,7 @@ export function DetailEditor({
           ? (record as NpcDefinition).name || 'NPC mới'
           : category === 'animals'
             ? (record as AnimalDefinition).displayName || 'Sinh vật mới'
+            : category === 'reactions' ? (record as Reaction).name || 'Phản ứng mới'
             : category === 'bosses'
               ? (record as BossDefinition).name || 'Boss mới'
               : category === 'regions'
@@ -121,7 +135,7 @@ export function DetailEditor({
           </div>
         </div>
         <div className="detail-actions">
-          {!isNew && (
+          {!isNew && !linkedRecipe && !linkedItem && (
             <button type="button" className="btn btn-danger" onClick={onDelete} disabled={saving}>
               <Trash2 size={15} /> Xóa
             </button>
@@ -135,7 +149,12 @@ export function DetailEditor({
       {error && <div className="error-banner">{error}</div>}
 
       {category === 'items' && (
-        <ItemForm item={record as ItemDefinition} isNew={isNew} onChange={onChangeRecord} />
+        <div>
+          {linkedItem && <p>Chỉnh tên và giá mua trong Trang phục. Giá bán được tính theo chi phí nguyên liệu.</p>}
+          <fieldset disabled={linkedItem} style={{border:0,padding:0,minWidth:0}}>
+            <ItemForm item={record as ItemDefinition} isNew={isNew} onChange={onChangeRecord} />
+          </fieldset>
+        </div>
       )}
 
       {(category === 'cook' || category === 'craft') && (
@@ -148,7 +167,7 @@ export function DetailEditor({
       )}
 
       {category === 'outfits' && (
-        <OutfitForm outfit={record as OutfitDefinition} isNew={isNew} onChange={onChangeRecord} />
+        <OutfitForm all={allOutfits} items={allItems} outfit={record as OutfitDefinition} isNew={isNew} onChange={onChangeRecord} />
       )}
 
       {category === 'npcs' && (
@@ -170,10 +189,14 @@ export function DetailEditor({
           isNew={isNew}
           allNpcs={allNpcs}
           allAnimals={allAnimals}
+          adapter={adapter}
+          onToast={onToast}
           onChange={onChangeRecord}
         />
       )}
 
+      {category==='reactions' && <ReactionEditor key={isNew?'new':entryId} catalog={combat} rule={record as Reaction} isNew={isNew} update={onChangeRecord}/>}
+      {category==='bosses' && combat?.elements?.length>0 && <BossElements catalog={combat} boss={record as BossDefinition} update={onChangeRecord}/>}
       {category === 'bosses' && (
         <BossForm
           boss={record as BossDefinition}
@@ -239,7 +262,7 @@ function ItemForm({
           <label>Item ID (khớp Unity)</label>
           <input
             className="input"
-            value={item.itemId}
+            disabled={!!item.toolStats} value={item.itemId}
             onChange={(e) => onChange({ ...item, itemId: e.target.value.trim() })}
           />
         </div>
@@ -247,7 +270,7 @@ function ItemForm({
           <label>Nhóm Item</label>
           <select
             className="select"
-            value={inferItemGroup(item)}
+            disabled={!!item.toolStats} value={inferItemGroup(item)}
             onChange={(e) => {
               const group = e.target.value as ItemGroup;
               onChange({ ...item, group, isSeed: group === 'seed' ? true : item.isSeed });
@@ -325,6 +348,7 @@ function ItemForm({
           </label>
         </div>
       </div>
+      {item.toolStats && <ToolStatsPanel stats={item.toolStats} onChange={toolStats=>onChange({...item,toolStats})} />}
     </section>
   );
 }
@@ -344,8 +368,10 @@ function RecipeForm({
   const isCook = recipe.kind === 1;
   const prefix = isCook ? 'cook_' : 'craft_';
   const itemNameMap = new Map(allItems.map((i) => [i.itemId, i.displayName]));
-  const grid = normalizeCraftGrid(recipe.craftGrid);
+  const linked = !isNew && recipe.id.startsWith('craft_wear_');
+  const grid = !isCook && !recipe.craftGrid && recipe.inputs.length<=9 ? gridFor(recipe.inputs) : normalizeCraftGrid(recipe.craftGrid);
   const currentSlot = grid[activeSlot];
+  const stats = allItems.find(i=>i.itemId===recipe.outputItemId)?.toolStats;
 
   const updateInput = (index: number, patch: Partial<RecipeDefinition['inputs'][number]>) => {
     const inputs = recipe.inputs.map((row, idx) => (idx === index ? { ...row, ...patch } : row));
@@ -370,7 +396,7 @@ function RecipeForm({
       ...recipe,
       craftShaped: recipe.craftShaped ?? true,
       craftGrid: nextGrid,
-      inputs: aggregated.length > 0 ? aggregated : recipe.inputs,
+      inputs: aggregated,
     });
   };
 
@@ -382,6 +408,12 @@ function RecipeForm({
     <section className="card">
       <h3 className="card-title">{isCook ? 'Công thức Nấu ăn (Theo thứ tự)' : 'Công thức Craft (Lưới 3×3)'}</h3>
 
+      {linked && <p>Nguyên liệu sẽ đồng bộ với Trang phục khi lưu. Có thể thay Tơ Nhện Đường bằng cùng số lượng Chỉ Tre. Unity tính tổng nguyên liệu, không yêu cầu đúng vị trí.</p>}
+      {!isCook && stats && <ToolStatsPanel stats={stats} />}
+      {!isCook && !linked && <label>Nhóm chế tạo
+        <select className="input" value={recipe.craftGroup??'base'} onChange={e=>onChange({...recipe,craftGroup:e.target.value as RecipeDefinition['craftGroup']})}>
+          {Object.entries(editableCraftGroups).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+        </select></label>}
       <div className={isCook ? 'grid-3' : 'grid-2'}>
         <div className="field">
           <label>Tên công thức</label>
@@ -402,7 +434,7 @@ function RecipeForm({
           <label>Recipe ID</label>
           <input
             className="input"
-            value={recipe.id}
+            disabled={linked} value={recipe.id}
             onChange={(e) => onChange({ ...recipe, id: e.target.value.trim() })}
           />
         </div>
@@ -469,7 +501,7 @@ function RecipeForm({
           <input
             className="input"
             list="mlw-item-ids"
-            value={recipe.outputItemId}
+            disabled={linked} value={recipe.outputItemId}
             onChange={(e) => {
               const outputItemId = e.target.value.trim();
               onChange({
@@ -484,7 +516,7 @@ function RecipeForm({
           <label>Tên đầu ra</label>
           <input
             className="input"
-            value={recipe.outputName}
+            disabled={linked} value={recipe.outputName}
             onChange={(e) => onChange({ ...recipe, outputName: e.target.value })}
           />
         </div>
@@ -494,7 +526,7 @@ function RecipeForm({
             className="input"
             type="number"
             min={1}
-            value={recipe.outputQty}
+            disabled={linked} value={recipe.outputQty}
             onChange={(e) => onChange({ ...recipe, outputQty: num(e.target.value, 1) })}
           />
         </div>
@@ -507,7 +539,7 @@ function RecipeForm({
             className="input"
             type="number"
             min={0}
-            value={recipe.sellPrice}
+            disabled={linked} value={recipe.sellPrice}
             onChange={(e) => onChange({ ...recipe, sellPrice: num(e.target.value) })}
           />
         </div>
@@ -516,7 +548,7 @@ function RecipeForm({
           <input
             className="input"
             type="number"
-            value={recipe.restoreHp}
+            disabled={linked} value={recipe.restoreHp}
             onChange={(e) => onChange({ ...recipe, restoreHp: num(e.target.value) })}
           />
         </div>
@@ -525,7 +557,7 @@ function RecipeForm({
           <input
             className="input"
             type="number"
-            value={recipe.restoreStamina}
+            disabled={linked} value={recipe.restoreStamina}
             onChange={(e) => onChange({ ...recipe, restoreStamina: num(e.target.value) })}
           />
         </div>
@@ -539,7 +571,7 @@ function RecipeForm({
               <label className="checkbox-row" style={{ paddingTop: 0 }}>
                 <input
                   type="checkbox"
-                  checked={recipe.craftShaped ?? true}
+                  disabled={linked} checked={recipe.craftShaped ?? true}
                   onChange={(e) => onChange({ ...recipe, craftShaped: e.target.checked })}
                 />
                 Yêu cầu đúng vị trí (Shaped)
@@ -727,10 +759,12 @@ function RecipeForm({
 }
 
 function OutfitForm({
+  all, items,
   outfit,
   isNew,
   onChange,
 }: {
+  all: OutfitDefinition[]; items: ItemDefinition[];
   outfit: OutfitDefinition;
   isNew: boolean;
   onChange: (next: OutfitDefinition) => void;
@@ -758,13 +792,15 @@ function OutfitForm({
           <label>Outfit ID</label>
           <input
             className="input"
+            disabled={!isNew || !!outfit.pieces}
             value={outfit.id}
             onChange={(e) => onChange({ ...outfit, id: e.target.value.trim() })}
           />
         </div>
       </div>
 
-      <div className="grid-3">
+      <Wardrobe key={outfit.id} {...{all, items, outfit, onChange}} />
+      {!outfit.pieces && <div className="grid-3">
         <div className="field">
           <label>Màu áo (topColor)</label>
           <div className="color-row">
@@ -797,8 +833,8 @@ function OutfitForm({
             />
           </div>
         </div>
-        <div className="field">
-          <label>Mũ / Phụ kiện đầu (hatKey)</label>
+      </div>}
+        <div className="field"><label>Mũ / Phụ kiện đầu (hatKey)</label>
           <input
             className="input"
             placeholder="vd: hat_nonla (để trống = không đội)"
@@ -806,7 +842,6 @@ function OutfitForm({
             onChange={(e) => onChange({ ...outfit, hatKey: e.target.value.trim() })}
           />
         </div>
-      </div>
 
       <label className="checkbox-row">
         <input
@@ -1104,12 +1139,16 @@ function StoryForm({
   isNew,
   allNpcs,
   allAnimals,
+  adapter,
+  onToast,
   onChange,
 }: {
   story: StorySceneDefinition;
   isNew: boolean;
   allNpcs: NpcDefinition[];
   allAnimals: AnimalDefinition[];
+  adapter: StorageAdapter | null;
+  onToast: (msg: string, isError?: boolean) => void;
   onChange: (next: StorySceneDefinition) => void;
 }) {
   const speakers = [
@@ -1144,6 +1183,14 @@ function StoryForm({
 
   return (
     <>
+      <StoryBookView
+        storyId={story.id}
+        pages={story.pages ?? []}
+        adapter={adapter}
+        onChangePages={(pages) => onChange({ ...story, pages })}
+        onToast={onToast}
+      />
+
       <section className="card">
         <h3 className="card-title">Thông tin Cảnh cốt truyện</h3>
         <div className="grid-3">

@@ -26,6 +26,7 @@ export const REPO_PATHS: Record<DatasetKey | 'manifest', string> = {
   animals: 'MLW-Unity/Assets/MLW/Resources/VillageAnimals.json',
   stories: 'MLW-Unity/Assets/MLW/Resources/VillageStories.json',
   bosses: 'MLW-Unity/Assets/MLW/Resources/VillageBosses.json',
+  reactions: 'MLW-Unity/Assets/MLW/Resources/VillageReactions.json',
   regions: 'MLW-Unity/Assets/MLW/Resources/VillageRegions.json',
   meta: 'MLW-managerAsset/data/studio-meta.json',
   manifest: 'MLW-Unity/Assets/MLW/Data/AssetManifest.json',

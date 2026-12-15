@@ -1,3 +1,6 @@
+import type {Reaction} from './types/schema';
+import {checkRules} from './utils/reactions';
+import {editableCraftGroups,craftGroups,linkedOutfit,syncOutfit,syncRecipe} from './utils/clothingCraft';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Github, Image as ImageIcon, Plus, Search } from 'lucide-react';
 import { GitHubStorageAdapter } from './adapters/githubAdapter';
@@ -105,6 +108,7 @@ function createBlankRecord(category: CategoryId, presetGroup?: string): Editable
         equipment: '',
         equipmentName: '',
         kind: 0,
+        craftGroup: presetGroup && Object.hasOwn(editableCraftGroups,presetGroup) ? presetGroup as keyof typeof editableCraftGroups : 'base',
         hours: 1,
         craftShaped: true,
         craftGrid: Array.from({ length: 9 }, () => ({ itemId: '', amount: 0 })),
@@ -202,6 +206,7 @@ function createBlankRecord(category: CategoryId, presetGroup?: string): Editable
           },
         ],
       } satisfies BossDefinition;
+    case 'reactions': return {id:'',name:'',effect:'',inputs:['fire','water'],links:[]} satisfies Reaction;
     case 'regions':
       return {
         id: '',
@@ -291,7 +296,7 @@ export function App() {
   }, [loadFromAdapter]);
 
   const counts = useMemo<Record<CategoryId, number>>(() => {
-    if (!bundle) return { items: 0, cook: 0, craft: 0, outfits: 0, npcs: 0, animals: 0, bosses: 0, regions: 0, stories: 0 };
+    if (!bundle) return { items: 0, cook: 0, craft: 0, outfits: 0, npcs: 0, animals: 0, bosses: 0, regions: 0, reactions:0, stories: 0 };
     return {
       items: bundle.items.items.length,
       cook: bundle.recipes.recipes.filter((r) => r.kind === 1).length,
@@ -300,6 +305,7 @@ export function App() {
       npcs: bundle.npcs.npcs.length,
       animals: bundle.animals.animals.length,
       bosses: bundle.bosses?.bosses?.length ?? 0,
+      reactions: bundle.reactions?.reactions.length ?? 0,
       regions: bundle.regions?.regions?.length ?? 0,
       stories: bundle.stories?.stories?.length ?? 0,
     };
@@ -336,6 +342,7 @@ export function App() {
             id: x.id,
             title: x.displayName,
             subtitle: `${x.hours}h · ${x.inputs.length} nguyên liệu`,
+            groupKey: x.craftGroup ?? 'base',
             record: x,
           }));
         break;
@@ -343,7 +350,7 @@ export function App() {
         list = bundle.outfits.outfits.map((x) => ({
           id: x.id,
           title: x.title,
-          subtitle: x.hatKey ? `Mũ: ${x.hatKey}` : 'Không mũ',
+          subtitle: x.pieces ? `Bậc ${x.tier} · ${x.pieces.length} món` : x.hatKey ? `Mũ: ${x.hatKey}` : 'Không mũ',
           record: x,
         }));
         break;
@@ -368,7 +375,7 @@ export function App() {
         list = (bundle.stories?.stories ?? []).map((x) => ({
           id: x.id,
           title: x.title,
-          subtitle: `${x.chapter || 'Cốt truyện'} · ${x.lines.length} câu thoại`,
+          subtitle: `${x.chapter || 'Cốt truyện'} · ${x.pages?.length ?? 0} trang · ${x.lines.length} thoại`,
           record: x,
         }));
         break;
@@ -379,6 +386,11 @@ export function App() {
           subtitle: `${x.maxHp} HP · ${x.phases.length} phase · ${x.skills.length} skill`,
           groupKey: x.tier ?? 'main_boss',
           record: x,
+        }));
+        break;
+      case 'reactions':
+        list=(bundle.reactions?.reactions??[]).map(r=>({
+          id:r.id,title:r.name,subtitle:r.inputs.map(id=>bundle.reactions.elements.find(e=>e.id===id)?.name??id).join(' + '),record:r
         }));
         break;
       case 'regions':
@@ -398,7 +410,9 @@ export function App() {
       if (statusFilter !== 'all' && m.status !== statusFilter) return false;
       if (groupFilter !== 'all' && row.groupKey && row.groupKey !== groupFilter) return false;
       if (!q) return true;
-      return row.title.toLowerCase().includes(q) || row.id.toLowerCase().includes(q);
+      if (category==='craft' && (row.record as RecipeDefinition).inputs.some(x=>[x.label,x.itemId,...(x.alternatives??[])].some(v=>v?.toLowerCase().includes(q)))) return true;
+        if(category==='reactions' && row.subtitle.toLowerCase().includes(q))return true;
+        return row.title.toLowerCase().includes(q) || row.id.toLowerCase().includes(q);
     });
   }, [bundle, category, search, statusFilter, groupFilter]);
 
@@ -422,8 +436,11 @@ export function App() {
   };
 
   const groupedSections = useMemo(() => {
+    if (category === 'craft') return Object.entries(craftGroups)
+      .filter(([key])=>groupFilter==='all'||key===groupFilter)
+      .map(([key,label])=>({key,label,rows:rows.filter(r=>r.groupKey===key)}));
     if (category === 'items') {
-      const order: ItemGroup[] = ['seed', 'crop', 'material', 'boss_drop', 'region_drop', 'food', 'tool', 'other'];
+      const order: ItemGroup[] = ['seed', 'crop', 'material', 'boss_drop', 'region_drop', 'food', 'tool', 'clothing', 'other'];
       return order
         .filter((key) => groupFilter === 'all' || groupFilter === key)
         .map((key) => ({
@@ -533,7 +550,7 @@ export function App() {
       }
     } else if (category === 'outfits') {
       const outfit = draft as OutfitDefinition;
-      err = validateOutfit(outfit, bundle.outfits.outfits, isNew ? undefined : selectedId ?? undefined);
+      err = validateOutfit(outfit, bundle.outfits.outfits, isNew ? undefined : selectedId ?? undefined, bundle.items.items);
       if (!err) {
         newId = outfit.id;
         const list = isNew
@@ -588,6 +605,14 @@ export function App() {
         nextBundle = { ...bundle, bosses: { bosses: list } };
         datasetKey = 'bosses';
       }
+    } else if(category==='reactions'){
+      const r=draft as Reaction;
+      newId=r.id;
+      datasetKey='reactions';
+      const rules=bundle.reactions.reactions;
+      const reactions={...bundle.reactions,reactions:isNew?[...rules,r]:rules.map(x=>x.id===selectedId?r:x)};
+      err=checkRules(reactions);
+      nextBundle={...bundle,reactions};
     } else if (category === 'regions') {
       const region = draft as RegionDefinition;
       const existingRegions = bundle.regions?.regions ?? [];
@@ -616,6 +641,19 @@ export function App() {
 
     setSaving(true);
     try {
+      if (category==='outfits') {
+        const previous=bundle.outfits.outfits.find(o=>o.id===selectedId);
+        if(previous?.pieces || (draft as OutfitDefinition).pieces) nextBundle=syncOutfit(nextBundle,previous,draft as OutfitDefinition);
+      }
+      if (category==='craft' && newId.startsWith('craft_wear_')) {
+        if(isNew || selectedId!==newId) throw Error('Hãy tạo món mới trong Trang phục.');
+        nextBundle=syncRecipe(nextBundle,draft as RecipeDefinition);
+        setDraft(nextBundle.recipes.recipes.find(r=>r.id===newId)!);
+      }
+      for (const key of ['items','recipes','outfits'] as const) {
+        if (key!==datasetKey && nextBundle[key]!==bundle[key])
+          await adapter.saveDataset(key,nextBundle[key],`balance(${key}): sync ${newId}`);
+      }
       await adapter.saveDataset(
         datasetKey,
         nextBundle[datasetKey],
@@ -636,7 +674,12 @@ export function App() {
 
   const handleDelete = async () => {
     if (!adapter || !bundle || !selectedId || isNew) return;
-    if (!window.confirm(`Xóa "${selectedId}" khỏi ${CATEGORY_LABELS[category]}?`)) return;
+    if ((category==='items' && linkedOutfit(bundle,selectedId)) || (category==='craft' && selectedId.startsWith('craft_wear_'))) {
+      setFormError('Hãy quản lý món liên kết trong Trang phục.');
+      return;
+    }
+    const owner=category==='outfits'?bundle.outfits.outfits.find(o=>o.id===selectedId):undefined;
+    if (!window.confirm(`Xóa "${selectedId}" khỏi ${CATEGORY_LABELS[category]}${owner?.pieces?' cùng 5 món và công thức đi kèm':''}?`)) return;
 
     let nextBundle = bundle;
     let datasetKey: DatasetKey = 'items';
@@ -662,6 +705,12 @@ export function App() {
     } else if (category === 'bosses') {
       nextBundle = { ...bundle, bosses: { bosses: (bundle.bosses?.bosses ?? []).filter((x) => x.id !== selectedId) } };
       datasetKey = 'bosses';
+    } else if(category==='reactions'){
+      const reactions={...bundle.reactions,reactions:bundle.reactions.reactions.filter(r=>r.id!==selectedId)};
+      const error=checkRules(reactions);
+      if(error){setFormError(error);return;}
+      nextBundle={...bundle,reactions};
+      datasetKey='reactions';
     } else if (category === 'regions') {
       nextBundle = { ...bundle, regions: { regions: (bundle.regions?.regions ?? []).filter((x) => x.id !== selectedId) } };
       datasetKey = 'regions';
@@ -673,6 +722,10 @@ export function App() {
 
     setSaving(true);
     try {
+      if (owner?.pieces) {
+        nextBundle=syncOutfit(nextBundle,owner);
+        for(const key of ['recipes','items'] as const) await adapter.saveDataset(key,nextBundle[key],'Remove linked clothing '+selectedId);
+      }
       await adapter.saveDataset(datasetKey, nextBundle[datasetKey], `balance(${datasetKey}): remove ${selectedId}`);
       await adapter.saveDataset('meta', nextBundle.meta, `meta: remove ${selectedId}`);
       setBundle(nextBundle);
@@ -754,14 +807,14 @@ export function App() {
               <option value="ready">Đã có trong Unity</option>
             </select>
 
-            {(category === 'items' || category === 'animals' || category === 'cook' || category === 'bosses' || category === 'regions') && (
+            {(category === 'items' || category === 'animals' || category === 'craft' || category === 'cook' || category === 'bosses' || category === 'regions') && (
               <select
                 className="filter-select"
                 value={groupFilter}
                 onChange={(e) => setGroupFilter(e.target.value)}
               >
                 <option value="all">Tất cả nhóm</option>
-                {category === 'items'
+                {category === 'craft' ? Object.entries(craftGroups).map(([key,label])=><option key={key} value={key}>{label}</option>) : category === 'items'
                   ? (Object.keys(ITEM_GROUP_LABELS) as ItemGroup[]).map((g) => (
                       <option key={g} value={g}>
                         {ITEM_GROUP_LABELS[g]}
@@ -842,6 +895,7 @@ export function App() {
                     <button
                       type="button"
                       className="group-add-btn"
+                      style={{display:(category==='craft'&&!Object.hasOwn(editableCraftGroups,sec.key))||(category==='items'&&sec.key==='clothing')?'none':undefined}}
                       title={`Thêm vào ${sec.label}`}
                       onClick={() => handleAddNew(sec.key)}
                     >
@@ -918,6 +972,8 @@ export function App() {
             dirty={dirty}
             saving={saving}
             error={formError}
+            combat={bundle.reactions}
+            allOutfits={bundle.outfits.outfits}
             allItems={bundle.items.items}
             allNpcs={bundle.npcs.npcs}
             allAnimals={bundle.animals.animals}

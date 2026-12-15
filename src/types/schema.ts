@@ -1,10 +1,21 @@
-export type CategoryId = 'items' | 'cook' | 'craft' | 'outfits' | 'npcs' | 'animals' | 'bosses' | 'regions' | 'stories';
+export type CategoryId = 'items' | 'cook' | 'craft' | 'outfits' | 'npcs' | 'animals' | 'bosses' | 'regions' | 'reactions' | 'stories';
 
 export type ProductionStatus = 'idea' | 'concept' | 'modeling' | 'ready';
 
-export type ItemGroup = 'seed' | 'crop' | 'material' | 'boss_drop' | 'region_drop' | 'food' | 'tool' | 'other';
+export type ItemGroup = 'seed' | 'crop' | 'material' | 'boss_drop' | 'region_drop' | 'food' | 'tool' | 'clothing' | 'other';
 
+export const toolKinds = {hoe:'Cuốc',axe:'Rìu',rod:'Cần câu'} as const;
+export type ToolKind = keyof typeof toolKinds;
+export interface ToolStats {
+  kind: ToolKind;
+  tier: number;
+  power: number;
+  staminaCost: number;
+  timeReductionPct: number;
+  bonusChancePct: number;
+}
 export interface ItemDefinition {
+  toolStats?: ToolStats;
   itemId: string;
   displayName: string;
   group?: ItemGroup;
@@ -24,6 +35,7 @@ export const ITEM_GROUP_LABELS: Record<ItemGroup, string> = {
   region_drop: 'Đặc sản Vùng đất',
   food: 'Món ăn & Đồ uống',
   tool: 'Công cụ & Vũ khí',
+  clothing: 'Trang phục',
   other: 'Khác',
 };
 
@@ -85,6 +97,7 @@ export interface RecipeDefinition {
   kind: 0 | 1; // 0 = Craft, 1 = Cook
   hours: number;
   inputs: IngredientStack[];
+  craftGroup?: ToolKind | keyof typeof slots | "materials" | "base";
   craftShaped?: boolean;
   craftGrid?: CraftGridSlot[]; // 9 slots (3x3), index 0..8
   orderedSteps?: boolean; // Cook: ingredients must be added in order
@@ -96,7 +109,25 @@ export interface RecipeDefinition {
   restoreStamina: number;
 }
 
+export const slots = {head:'Đầu', top:'Áo', bottom:'Quần / váy', feet:'Giày', accessory:'Phụ kiện'} as const;
+export const bonuses = {
+  hp:'Máu', stamina:'Thể lực', defense:'Phòng thủ', speed:'Tốc độ (%)',
+  harvest:'Thu hoạch thêm (%)', fishing:'Câu nhanh (%)', craft:'Chế tạo nhanh (%)',
+  cooking:'Nấu nhanh (%)', mining:'Khai khoáng thêm (%)', heat:'Kháng nóng (%)', cold:'Kháng lạnh (%)'
+} as const;
+export interface ClothingPiece {
+  id: string;
+  slot: keyof typeof slots;
+  name: string;
+  color: string;
+  stat: keyof typeof bonuses;
+  value: number;
+  buyPrice: number;
+  inputs: {itemId:string; amount:number}[];
+}
 export interface OutfitDefinition {
+  tier?: number;
+  pieces?: ClothingPiece[];
   id: string;
   title: string;
   topColor: string;
@@ -149,6 +180,13 @@ export interface DialogueLine {
   text: string;
 }
 
+export interface StoryPageDefinition {
+  title: string;
+  narration: string;
+  imagePath?: string;
+  artNote?: string;
+}
+
 export interface StorySceneDefinition {
   id: string;
   chapter: string;
@@ -156,6 +194,7 @@ export interface StorySceneDefinition {
   location: string;
   trigger: string;
   summary: string;
+  pages?: StoryPageDefinition[];
   lines: DialogueLine[];
 }
 
@@ -173,7 +212,21 @@ export type BossSkillShape =
   | 'counter'
   | 'phase_shift';
 
+export interface Reaction {
+  id:string; name:string; effect:string; inputs:string[];
+  links:{from:string;add:string}[];
+}
+export interface ReactionCatalog {
+  elements:{id:string;name:string;status:string}[];
+  damageTypes:{id:string;name:string}[];
+  reactions:Reaction[];
+  weather:{name:string;changes:{id:string;pct:number}[]}[];
+  protection:{itemId:string;element:string;pct:number}[];
+  food:{recipeId:string;element:string;pct:number}[];
+}
 export interface BossPhaseDefinition {
+  affinities?:string[];
+  weaknesses?:string[];
   phaseNumber: number;
   hpThresholdPercent: number;
   formName: string;
@@ -182,6 +235,8 @@ export interface BossPhaseDefinition {
 }
 
 export interface BossSkillDefinition {
+  elements?:string[];
+  damageType?:string;
   id: string;
   name: string;
   minPhase: number;
@@ -200,6 +255,8 @@ export interface BossSkillDefinition {
 }
 
 export interface BossDefinition {
+  affinities?:string[];
+  resistances?:{id:string;pct:number}[];
   id: string;
   name: string;
   title: string;
@@ -292,12 +349,13 @@ export interface StudioBundle {
   animals: { animals: AnimalDefinition[] };
   stories: { stories: StorySceneDefinition[] };
   bosses: { bosses: BossDefinition[] };
+  reactions: ReactionCatalog;
   regions: { regions: RegionDefinition[] };
   meta: StudioMetaFile;
   manifest: AssetManifestEntry[];
 }
 
-export type DatasetKey = 'items' | 'recipes' | 'outfits' | 'npcs' | 'animals' | 'stories' | 'bosses' | 'regions' | 'meta';
+export type DatasetKey = 'items' | 'recipes' | 'outfits' | 'npcs' | 'animals' | 'stories' | 'bosses' | 'regions' | 'reactions' | 'meta';
 
 export const CATEGORY_LABELS: Record<CategoryId, string> = {
   items: 'Items',
@@ -307,6 +365,7 @@ export const CATEGORY_LABELS: Record<CategoryId, string> = {
   npcs: 'NPC',
   animals: 'Động vật & Côn trùng',
   bosses: 'Boss & Skill Boss',
+  reactions: 'Phản ứng nguyên tố',
   regions: 'Vùng đất (Biomes)',
   stories: 'Cốt truyện & Thoại',
 };

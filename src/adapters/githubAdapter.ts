@@ -93,7 +93,7 @@ export class GitHubStorageAdapter implements StorageAdapter {
   }
 
   async loadBundle(): Promise<StudioBundle> {
-    const [items, recipes, outfits, npcs, animals, stories, bosses, regions, meta, manifest] = await Promise.all([
+    const [items, recipes, outfits, npcs, animals, stories, bosses, regions, reactions, meta, manifest] = await Promise.all([
       this.getFileJson(REPO_PATHS.items, { items: [] }),
       this.getFileJson(REPO_PATHS.recipes, { recipes: [] }),
       this.getFileJson(REPO_PATHS.outfits, { outfits: [] }),
@@ -102,10 +102,11 @@ export class GitHubStorageAdapter implements StorageAdapter {
       this.getFileJson(REPO_PATHS.stories, { stories: [] }),
       this.getFileJson(REPO_PATHS.bosses, { bosses: [] }),
       this.getFileJson(REPO_PATHS.regions, { regions: [] }),
+      this.getFileJson(REPO_PATHS.reactions, { reactions: [],elements:[],damageTypes:[],weather:[],protection:[],food:[] }),
       this.getFileJson(REPO_PATHS.meta, { entries: {} }),
       this.getFileJson(REPO_PATHS.manifest, []),
     ]);
-    return { items, recipes, outfits, npcs, animals, stories, bosses, regions, meta, manifest };
+    return { items, recipes, outfits, npcs, animals, stories, bosses, regions, reactions, meta, manifest };
   }
 
   async saveDataset(key: DatasetKey, data: unknown, commitMessage?: string): Promise<void> {
