@@ -164,6 +164,7 @@ export function App() {
   const [category, setCategory] = useState<CategoryId>('items');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | ProductionStatus>('all');
+  const [groupFilter, setGroupFilter] = useState<string>('all');
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isNew, setIsNew] = useState(false);
@@ -311,10 +312,11 @@ export function App() {
     return list.filter((row) => {
       const m = bundle.meta.entries[metaKey(category, row.id)] ?? defaultMetaEntry();
       if (statusFilter !== 'all' && m.status !== statusFilter) return false;
+      if (groupFilter !== 'all' && row.groupKey && row.groupKey !== groupFilter) return false;
       if (!q) return true;
       return row.title.toLowerCase().includes(q) || row.id.toLowerCase().includes(q);
     });
-  }, [bundle, category, search, statusFilter]);
+  }, [bundle, category, search, statusFilter, groupFilter]);
 
   const selectRow = (row: ListRow) => {
     if (!bundle) return;
@@ -338,31 +340,45 @@ export function App() {
   const groupedSections = useMemo(() => {
     if (category === 'items') {
       const order: ItemGroup[] = ['seed', 'crop', 'material', 'food', 'tool', 'other'];
-      return order.map((key) => ({
-        key,
-        label: ITEM_GROUP_LABELS[key],
-        rows: rows.filter((r) => r.groupKey === key),
-      }));
+      return order
+        .filter((key) => groupFilter === 'all' || groupFilter === key)
+        .map((key) => ({
+          key,
+          label: ITEM_GROUP_LABELS[key],
+          rows: rows.filter((r) => r.groupKey === key),
+        }));
     }
     if (category === 'animals') {
       const order: AnimalKind[] = ['animal', 'critter', 'enemy'];
-      return order.map((key) => ({
-        key,
-        label: ANIMAL_KIND_LABELS[key],
-        rows: rows.filter((r) => r.groupKey === key),
-      }));
+      return order
+        .filter((key) => groupFilter === 'all' || groupFilter === key)
+        .map((key) => ({
+          key,
+          label: ANIMAL_KIND_LABELS[key],
+          rows: rows.filter((r) => r.groupKey === key),
+        }));
     }
     return null;
-  }, [category, rows]);
+  }, [category, rows, groupFilter]);
 
   const toggleGroup = (key: string) => {
     setCollapsedGroups((prev) => ({ ...prev, [`${category}:${key}`]: !prev[`${category}:${key}`] }));
+  };
+
+  const setAllGroupsCollapsed = (collapsed: boolean) => {
+    if (!groupedSections) return;
+    setCollapsedGroups((prev) => {
+      const next = { ...prev };
+      for (const sec of groupedSections) next[`${category}:${sec.key}`] = collapsed;
+      return next;
+    });
   };
 
   const handleSelectCategory = (cat: CategoryId) => {
     setCategory(cat);
     setSearch('');
     setStatusFilter('all');
+    setGroupFilter('all');
     setSelectedId(null);
     setIsNew(false);
     setDraft(null);
@@ -593,7 +609,49 @@ export function App() {
               <option value="modeling">Đang làm 3D</option>
               <option value="ready">Đã có trong Unity</option>
             </select>
+
+            {(category === 'items' || category === 'animals') && (
+              <select
+                className="filter-select"
+                value={groupFilter}
+                onChange={(e) => setGroupFilter(e.target.value)}
+              >
+                <option value="all">Tất cả nhóm</option>
+                {category === 'items'
+                  ? (Object.keys(ITEM_GROUP_LABELS) as ItemGroup[]).map((g) => (
+                      <option key={g} value={g}>
+                        {ITEM_GROUP_LABELS[g]}
+                      </option>
+                    ))
+                  : (Object.keys(ANIMAL_KIND_LABELS) as AnimalKind[]).map((k) => (
+                      <option key={k} value={k}>
+                        {ANIMAL_KIND_LABELS[k]}
+                      </option>
+                    ))}
+              </select>
+            )}
           </div>
+
+          {groupedSections && (
+            <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="group-add-btn"
+                style={{ color: 'var(--text-muted)' }}
+                onClick={() => setAllGroupsCollapsed(true)}
+              >
+                Thu gọn hết
+              </button>
+              <button
+                type="button"
+                className="group-add-btn"
+                style={{ color: 'var(--text-muted)' }}
+                onClick={() => setAllGroupsCollapsed(false)}
+              >
+                Mở hết
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="item-scroll">
