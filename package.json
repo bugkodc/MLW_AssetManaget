@@ -1,0 +1,28 @@
+{
+  "name": "mlw-manager-asset",
+  "version": "1.0.0",
+  "private": true,
+  "description": "My Little World — Game Asset, Balance & Concept Art Studio",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5178",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 5178",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "lucide-react": "^0.469.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.2",
+    "vitest": "^3.1.2"
+  }
+}

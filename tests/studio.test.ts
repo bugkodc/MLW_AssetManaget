@@ -1,0 +1,62 @@
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { resolveSafeConceptPath } from '../server/local-api';
+import { metaKey } from '../src/types/schema';
+import { slugifyId, validateItem, validateRecipe } from '../src/utils/validation';
+
+describe('local-api path safety', () => {
+  const root = path.resolve('/tmp/concept-art');
+
+  it('allows nested safe paths', () => {
+    const resolved = resolveSafeConceptPath(root, 'items/boiled_corn-1.png');
+    expect(resolved).toBe(path.join(root, 'items', 'boiled_corn-1.png'));
+  });
+
+  it('blocks directory traversal', () => {
+    expect(resolveSafeConceptPath(root, '../secret.json')).toBeNull();
+    expect(resolveSafeConceptPath(root, 'items/../../etc/passwd')).toBeNull();
+    expect(resolveSafeConceptPath(root, '')).toBeNull();
+  });
+});
+
+describe('validation & helpers', () => {
+  it('slugifies Vietnamese display names into clean Unity IDs', () => {
+    expect(slugifyId('Canh Trứng Dưa Leo')).toBe('canh_trung_dua_leo');
+    expect(slugifyId('Đèn Lồng Tre')).toBe('den_long_tre');
+  });
+
+  it('rejects duplicate or negative items', () => {
+    const existing = [
+      { itemId: 'wood', displayName: 'Gỗ mít', initial: 6, sellPrice: 4, restoreHp: 0, restoreStamina: 0, isSeed: false },
+    ];
+    expect(validateItem({ ...existing[0] }, existing)).toContain('đã tồn tại');
+    expect(validateItem({ ...existing[0], itemId: 'wood_new', sellPrice: -1 }, existing)).toContain('không được âm');
+    expect(validateItem({ ...existing[0], itemId: 'wood_new' }, existing)).toBeNull();
+  });
+
+  it('validates recipe inputs and output', () => {
+    const recipe = {
+      id: 'cook_pho',
+      displayName: 'Phở Gà',
+      equipment: 'clay_pot',
+      equipmentName: 'Nồi đất',
+      kind: 1 as const,
+      hours: 2,
+      inputs: [{ itemId: 'rice', alternatives: [], label: 'Gạo', amount: 2 }],
+      outputItemId: 'pho_ga',
+      outputName: 'Phở Gà',
+      outputQty: 1,
+      sellPrice: 45,
+      restoreHp: 35,
+      restoreStamina: 70,
+    };
+    expect(validateRecipe(recipe, [])).toBeNull();
+    expect(validateRecipe({ ...recipe, inputs: [] }, [])).toContain('ít nhất 1 nguyên liệu');
+  });
+
+  it('normalizes cook and craft meta keys under recipe namespace', () => {
+    expect(metaKey('cook', 'cook_pho')).toBe('recipe:cook_pho');
+    expect(metaKey('craft', 'craft_grill')).toBe('recipe:craft_grill');
+    expect(metaKey('items', 'wood')).toBe('items:wood');
+  });
+});

@@ -1,0 +1,833 @@
+import { Plus, Save, Trash2 } from 'lucide-react';
+import type { StorageAdapter } from '../adapters/storage';
+import type {
+  AnimalDefinition,
+  AssetManifestEntry,
+  CategoryId,
+  ConceptMetaEntry,
+  ItemDefinition,
+  NpcDefinition,
+  OutfitDefinition,
+  RecipeDefinition,
+} from '../types/schema';
+import { slugifyId } from '../utils/validation';
+import { ConceptArtSection } from './ConceptArtSection';
+
+export type EditableRecord =
+  | ItemDefinition
+  | RecipeDefinition
+  | OutfitDefinition
+  | NpcDefinition
+  | AnimalDefinition;
+
+interface DetailEditorProps {
+  category: CategoryId;
+  record: EditableRecord;
+  isNew: boolean;
+  dirty: boolean;
+  saving: boolean;
+  error: string | null;
+  allItems: ItemDefinition[];
+  manifest: AssetManifestEntry[];
+  meta: ConceptMetaEntry;
+  adapter: StorageAdapter | null;
+  onChangeRecord: (next: EditableRecord) => void;
+  onChangeMeta: (next: ConceptMetaEntry) => void;
+  onSave: () => void;
+  onDelete: () => void;
+  onToast: (msg: string, isError?: boolean) => void;
+}
+
+function num(value: string, fallback = 0): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+export function DetailEditor({
+  category,
+  record,
+  isNew,
+  dirty,
+  saving,
+  error,
+  allItems,
+  manifest,
+  meta,
+  adapter,
+  onChangeRecord,
+  onChangeMeta,
+  onSave,
+  onDelete,
+  onToast,
+}: DetailEditorProps) {
+  const entryId =
+    category === 'items'
+      ? (record as ItemDefinition).itemId
+      : category === 'animals'
+        ? (record as AnimalDefinition).species
+        : (record as RecipeDefinition | OutfitDefinition | NpcDefinition).id;
+
+  const heading =
+    category === 'items'
+      ? (record as ItemDefinition).displayName || 'Item mới'
+      : category === 'outfits'
+        ? (record as OutfitDefinition).title || 'Trang phục mới'
+        : category === 'npcs'
+          ? (record as NpcDefinition).name || 'NPC mới'
+          : category === 'animals'
+            ? (record as AnimalDefinition).displayName || 'Động vật mới'
+            : (record as RecipeDefinition).displayName || 'Công thức mới';
+
+  return (
+    <div className="detail-wrap">
+      <div className="detail-topbar">
+        <div>
+          <h2 className="detail-heading">{heading}</h2>
+          <div className="item-id">
+            {isNew ? 'Đang tạo mới' : `ID: ${entryId}`} {dirty ? '· Chưa lưu' : ''}
+          </div>
+        </div>
+        <div className="detail-actions">
+          {!isNew && (
+            <button type="button" className="btn btn-danger" onClick={onDelete} disabled={saving}>
+              <Trash2 size={15} /> Xóa
+            </button>
+          )}
+          <button type="button" className="btn btn-primary" onClick={onSave} disabled={saving}>
+            <Save size={15} /> {saving ? 'Đang lưu...' : 'Lưu (Ctrl+S)'}
+          </button>
+        </div>
+      </div>
+
+      {error && <div className="error-banner">{error}</div>}
+
+      {category === 'items' && (
+        <ItemForm item={record as ItemDefinition} isNew={isNew} onChange={onChangeRecord} />
+      )}
+
+      {(category === 'cook' || category === 'craft') && (
+        <RecipeForm
+          recipe={record as RecipeDefinition}
+          isNew={isNew}
+          allItems={allItems}
+          onChange={onChangeRecord}
+        />
+      )}
+
+      {category === 'outfits' && (
+        <OutfitForm outfit={record as OutfitDefinition} isNew={isNew} onChange={onChangeRecord} />
+      )}
+
+      {category === 'npcs' && (
+        <NpcForm npc={record as NpcDefinition} isNew={isNew} onChange={onChangeRecord} />
+      )}
+
+      {category === 'animals' && (
+        <AnimalForm
+          animal={record as AnimalDefinition}
+          isNew={isNew}
+          allItems={allItems}
+          onChange={onChangeRecord}
+        />
+      )}
+
+      <ConceptArtSection
+        category={category}
+        entryId={entryId}
+        meta={meta}
+        manifest={manifest}
+        adapter={adapter}
+        onChangeMeta={onChangeMeta}
+        onToast={onToast}
+      />
+    </div>
+  );
+}
+
+function ItemForm({
+  item,
+  isNew,
+  onChange,
+}: {
+  item: ItemDefinition;
+  isNew: boolean;
+  onChange: (next: ItemDefinition) => void;
+}) {
+  return (
+    <section className="card">
+      <h3 className="card-title">Thông số Item</h3>
+      <div className="grid-2">
+        <div className="field">
+          <label>Tên hiển thị</label>
+          <input
+            className="input"
+            value={item.displayName}
+            onChange={(e) => {
+              const displayName = e.target.value;
+              onChange({
+                ...item,
+                displayName,
+                ...(isNew && !item.itemId ? { itemId: slugifyId(displayName) } : {}),
+              });
+            }}
+          />
+        </div>
+        <div className="field">
+          <label>Item ID (khớp Unity)</label>
+          <input
+            className="input"
+            value={item.itemId}
+            onChange={(e) => onChange({ ...item, itemId: e.target.value.trim() })}
+          />
+        </div>
+      </div>
+
+      <div className="grid-3">
+        <div className="field">
+          <label>Giá mua (xu)</label>
+          <input
+            className="input"
+            type="number"
+            min={0}
+            value={item.buyPrice ?? 0}
+            onChange={(e) => onChange({ ...item, buyPrice: num(e.target.value) })}
+          />
+        </div>
+        <div className="field">
+          <label>Giá bán (xu)</label>
+          <input
+            className="input"
+            type="number"
+            min={0}
+            value={item.sellPrice}
+            onChange={(e) => onChange({ ...item, sellPrice: num(e.target.value) })}
+          />
+        </div>
+        <div className="field">
+          <label>Số lượng khởi đầu</label>
+          <input
+            className="input"
+            type="number"
+            min={0}
+            value={item.initial}
+            onChange={(e) => onChange({ ...item, initial: num(e.target.value) })}
+          />
+        </div>
+      </div>
+
+      <div className="grid-3">
+        <div className="field">
+          <label>Hồi HP</label>
+          <input
+            className="input"
+            type="number"
+            value={item.restoreHp}
+            onChange={(e) => onChange({ ...item, restoreHp: num(e.target.value) })}
+          />
+        </div>
+        <div className="field">
+          <label>Hồi Thể lực (Stamina)</label>
+          <input
+            className="input"
+            type="number"
+            value={item.restoreStamina}
+            onChange={(e) => onChange({ ...item, restoreStamina: num(e.target.value) })}
+          />
+        </div>
+        <div className="field" style={{ justifyContent: 'flex-end' }}>
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={item.isSeed}
+              onChange={(e) => onChange({ ...item, isSeed: e.target.checked })}
+            />
+            Là hạt giống (isSeed)
+          </label>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function RecipeForm({
+  recipe,
+  isNew,
+  allItems,
+  onChange,
+}: {
+  recipe: RecipeDefinition;
+  isNew: boolean;
+  allItems: ItemDefinition[];
+  onChange: (next: RecipeDefinition) => void;
+}) {
+  const prefix = recipe.kind === 1 ? 'cook_' : 'craft_';
+  const itemNameMap = new Map(allItems.map((i) => [i.itemId, i.displayName]));
+
+  const updateInput = (index: number, patch: Partial<RecipeDefinition['inputs'][number]>) => {
+    const inputs = recipe.inputs.map((row, idx) => (idx === index ? { ...row, ...patch } : row));
+    onChange({ ...recipe, inputs });
+  };
+
+  return (
+    <section className="card">
+      <h3 className="card-title">{recipe.kind === 1 ? 'Công thức Nấu ăn' : 'Công thức Craft'}</h3>
+
+      <div className="grid-2">
+        <div className="field">
+          <label>Tên công thức</label>
+          <input
+            className="input"
+            value={recipe.displayName}
+            onChange={(e) => {
+              const displayName = e.target.value;
+              onChange({
+                ...recipe,
+                displayName,
+                ...(isNew && !recipe.id ? { id: prefix + slugifyId(displayName) } : {}),
+              });
+            }}
+          />
+        </div>
+        <div className="field">
+          <label>Recipe ID</label>
+          <input
+            className="input"
+            value={recipe.id}
+            onChange={(e) => onChange({ ...recipe, id: e.target.value.trim() })}
+          />
+        </div>
+      </div>
+
+      <div className="grid-3">
+        <div className="field">
+          <label>Thời gian (giờ game)</label>
+          <input
+            className="input"
+            type="number"
+            step="0.5"
+            min={0}
+            value={recipe.hours}
+            onChange={(e) => onChange({ ...recipe, hours: num(e.target.value, 1) })}
+          />
+        </div>
+        <div className="field">
+          <label>Dụng cụ yêu cầu (ID)</label>
+          <input
+            className="input"
+            list="mlw-item-ids"
+            placeholder="Trống = không cần"
+            value={recipe.equipment}
+            onChange={(e) => {
+              const equipment = e.target.value.trim();
+              onChange({
+                ...recipe,
+                equipment,
+                equipmentName: itemNameMap.get(equipment) ?? recipe.equipmentName,
+              });
+            }}
+          />
+        </div>
+        <div className="field">
+          <label>Tên dụng cụ</label>
+          <input
+            className="input"
+            value={recipe.equipmentName}
+            onChange={(e) => onChange({ ...recipe, equipmentName: e.target.value })}
+          />
+        </div>
+      </div>
+
+      <div className="grid-3">
+        <div className="field">
+          <label>Item đầu ra (ID)</label>
+          <input
+            className="input"
+            list="mlw-item-ids"
+            value={recipe.outputItemId}
+            onChange={(e) => {
+              const outputItemId = e.target.value.trim();
+              onChange({
+                ...recipe,
+                outputItemId,
+                outputName: itemNameMap.get(outputItemId) ?? recipe.outputName,
+              });
+            }}
+          />
+        </div>
+        <div className="field">
+          <label>Tên đầu ra</label>
+          <input
+            className="input"
+            value={recipe.outputName}
+            onChange={(e) => onChange({ ...recipe, outputName: e.target.value })}
+          />
+        </div>
+        <div className="field">
+          <label>Số lượng đầu ra</label>
+          <input
+            className="input"
+            type="number"
+            min={1}
+            value={recipe.outputQty}
+            onChange={(e) => onChange({ ...recipe, outputQty: num(e.target.value, 1) })}
+          />
+        </div>
+      </div>
+
+      <div className="grid-3">
+        <div className="field">
+          <label>Giá bán (xu)</label>
+          <input
+            className="input"
+            type="number"
+            min={0}
+            value={recipe.sellPrice}
+            onChange={(e) => onChange({ ...recipe, sellPrice: num(e.target.value) })}
+          />
+        </div>
+        <div className="field">
+          <label>Hồi HP</label>
+          <input
+            className="input"
+            type="number"
+            value={recipe.restoreHp}
+            onChange={(e) => onChange({ ...recipe, restoreHp: num(e.target.value) })}
+          />
+        </div>
+        <div className="field">
+          <label>Hồi Thể lực</label>
+          <input
+            className="input"
+            type="number"
+            value={recipe.restoreStamina}
+            onChange={(e) => onChange({ ...recipe, restoreStamina: num(e.target.value) })}
+          />
+        </div>
+      </div>
+
+      <div className="field">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <label>Nguyên liệu đầu vào</label>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() =>
+              onChange({
+                ...recipe,
+                inputs: [...recipe.inputs, { itemId: '', alternatives: [], label: '', amount: 1 }],
+              })
+            }
+          >
+            <Plus size={13} /> Thêm nguyên liệu
+          </button>
+        </div>
+        <div className="ingredient-list">
+          {recipe.inputs.map((ing, idx) => (
+            <div key={idx} className="ingredient-row">
+              <input
+                className="input"
+                list="mlw-item-ids"
+                placeholder="Item ID (vd: rice)"
+                value={ing.itemId}
+                onChange={(e) => {
+                  const itemId = e.target.value.trim();
+                  updateInput(idx, { itemId, label: itemNameMap.get(itemId) ?? ing.label });
+                }}
+              />
+              <input
+                className="input"
+                placeholder="Nhãn hiển thị"
+                value={ing.label}
+                onChange={(e) => updateInput(idx, { label: e.target.value })}
+              />
+              <input
+                className="input"
+                type="number"
+                min={1}
+                value={ing.amount}
+                onChange={(e) => updateInput(idx, { amount: num(e.target.value, 1) })}
+              />
+              <button
+                type="button"
+                className="btn btn-sm btn-danger"
+                onClick={() =>
+                  onChange({
+                    ...recipe,
+                    inputs: recipe.inputs.filter((_, i) => i !== idx),
+                  })
+                }
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <datalist id="mlw-item-ids">
+        {allItems.map((i) => (
+          <option key={i.itemId} value={i.itemId}>
+            {i.displayName}
+          </option>
+        ))}
+      </datalist>
+    </section>
+  );
+}
+
+function OutfitForm({
+  outfit,
+  isNew,
+  onChange,
+}: {
+  outfit: OutfitDefinition;
+  isNew: boolean;
+  onChange: (next: OutfitDefinition) => void;
+}) {
+  return (
+    <section className="card">
+      <h3 className="card-title">Thông số Trang phục</h3>
+      <div className="grid-2">
+        <div className="field">
+          <label>Tên trang phục</label>
+          <input
+            className="input"
+            value={outfit.title}
+            onChange={(e) => {
+              const title = e.target.value;
+              onChange({
+                ...outfit,
+                title,
+                ...(isNew && !outfit.id ? { id: slugifyId(title) } : {}),
+              });
+            }}
+          />
+        </div>
+        <div className="field">
+          <label>Outfit ID</label>
+          <input
+            className="input"
+            value={outfit.id}
+            onChange={(e) => onChange({ ...outfit, id: e.target.value.trim() })}
+          />
+        </div>
+      </div>
+
+      <div className="grid-3">
+        <div className="field">
+          <label>Màu áo (topColor)</label>
+          <div className="color-row">
+            <input
+              className="color-picker"
+              type="color"
+              value={outfit.topColor || '#5878a6'}
+              onChange={(e) => onChange({ ...outfit, topColor: e.target.value })}
+            />
+            <input
+              className="input"
+              value={outfit.topColor}
+              onChange={(e) => onChange({ ...outfit, topColor: e.target.value })}
+            />
+          </div>
+        </div>
+        <div className="field">
+          <label>Màu quần (bottomColor)</label>
+          <div className="color-row">
+            <input
+              className="color-picker"
+              type="color"
+              value={outfit.bottomColor || '#a4533b'}
+              onChange={(e) => onChange({ ...outfit, bottomColor: e.target.value })}
+            />
+            <input
+              className="input"
+              value={outfit.bottomColor}
+              onChange={(e) => onChange({ ...outfit, bottomColor: e.target.value })}
+            />
+          </div>
+        </div>
+        <div className="field">
+          <label>Mũ / Phụ kiện đầu (hatKey)</label>
+          <input
+            className="input"
+            placeholder="vd: hat_nonla (để trống = không đội)"
+            value={outfit.hatKey}
+            onChange={(e) => onChange({ ...outfit, hatKey: e.target.value.trim() })}
+          />
+        </div>
+      </div>
+
+      <label className="checkbox-row">
+        <input
+          type="checkbox"
+          checked={outfit.useDefaultTint}
+          onChange={(e) => onChange({ ...outfit, useDefaultTint: e.target.checked })}
+        />
+        Dùng màu gốc của texture (không phủ tint màu)
+      </label>
+    </section>
+  );
+}
+
+function NpcForm({
+  npc,
+  isNew,
+  onChange,
+}: {
+  npc: NpcDefinition;
+  isNew: boolean;
+  onChange: (next: NpcDefinition) => void;
+}) {
+  return (
+    <section className="card">
+      <h3 className="card-title">Thông số NPC</h3>
+      <div className="grid-3">
+        <div className="field">
+          <label>Tên NPC</label>
+          <input
+            className="input"
+            value={npc.name}
+            onChange={(e) => {
+              const name = e.target.value;
+              onChange({
+                ...npc,
+                name,
+                ...(isNew && !npc.id ? { id: slugifyId(name) } : {}),
+              });
+            }}
+          />
+        </div>
+        <div className="field">
+          <label>NPC ID</label>
+          <input
+            className="input"
+            value={npc.id}
+            onChange={(e) => onChange({ ...npc, id: e.target.value.trim() })}
+          />
+        </div>
+        <div className="field">
+          <label>Vai trò</label>
+          <input
+            className="input"
+            value={npc.role}
+            onChange={(e) => onChange({ ...npc, role: e.target.value })}
+          />
+        </div>
+      </div>
+
+      <div className="grid-2">
+        <div className="grid-2">
+          <div className="field">
+            <label>Nhà X</label>
+            <input
+              className="input"
+              type="number"
+              value={npc.homeX}
+              onChange={(e) => onChange({ ...npc, homeX: num(e.target.value) })}
+            />
+          </div>
+          <div className="field">
+            <label>Nhà Y</label>
+            <input
+              className="input"
+              type="number"
+              value={npc.homeY}
+              onChange={(e) => onChange({ ...npc, homeY: num(e.target.value) })}
+            />
+          </div>
+        </div>
+        <div className="grid-2">
+          <div className="field">
+            <label>Chỗ làm X</label>
+            <input
+              className="input"
+              type="number"
+              value={npc.workX}
+              onChange={(e) => onChange({ ...npc, workX: num(e.target.value) })}
+            />
+          </div>
+          <div className="field">
+            <label>Chỗ làm Y</label>
+            <input
+              className="input"
+              type="number"
+              value={npc.workY}
+              onChange={(e) => onChange({ ...npc, workY: num(e.target.value) })}
+            />
+          </div>
+        </div>
+      </div>
+
+      <label className="checkbox-row">
+        <input
+          type="checkbox"
+          checked={npc.isShopkeeper}
+          onChange={(e) => onChange({ ...npc, isShopkeeper: e.target.checked })}
+        />
+        Là chủ tiệm tạp hóa (isShopkeeper)
+      </label>
+
+      <div className="field">
+        <label>Mẹo / Gợi ý thiên nhiên (Tip)</label>
+        <textarea
+          className="textarea"
+          value={npc.tip}
+          onChange={(e) => onChange({ ...npc, tip: e.target.value })}
+        />
+      </div>
+
+      <div className="field">
+        <label>Lời thoại (mỗi dòng 1 câu)</label>
+        <textarea
+          className="textarea"
+          value={npc.dialogLines.join('\n')}
+          onChange={(e) =>
+            onChange({
+              ...npc,
+              dialogLines: e.target.value.split('\n').filter((line) => line.trim().length > 0),
+            })
+          }
+        />
+      </div>
+    </section>
+  );
+}
+
+function AnimalForm({
+  animal,
+  isNew,
+  allItems,
+  onChange,
+}: {
+  animal: AnimalDefinition;
+  isNew: boolean;
+  allItems: ItemDefinition[];
+  onChange: (next: AnimalDefinition) => void;
+}) {
+  return (
+    <section className="card">
+      <h3 className="card-title">Thông số Động vật</h3>
+      <div className="grid-2">
+        <div className="field">
+          <label>Tên hiển thị</label>
+          <input
+            className="input"
+            value={animal.displayName}
+            onChange={(e) => {
+              const displayName = e.target.value;
+              onChange({
+                ...animal,
+                displayName,
+                ...(isNew && !animal.species ? { species: slugifyId(displayName) } : {}),
+              });
+            }}
+          />
+        </div>
+        <div className="field">
+          <label>Mã loài (species)</label>
+          <input
+            className="input"
+            value={animal.species}
+            onChange={(e) => onChange({ ...animal, species: e.target.value.trim() })}
+          />
+        </div>
+      </div>
+
+      <div className="field">
+        <label>Dòng tương tác (Prompt)</label>
+        <input
+          className="input"
+          placeholder="[E] Vuốt ve..."
+          value={animal.prompt}
+          onChange={(e) => onChange({ ...animal, prompt: e.target.value })}
+        />
+      </div>
+
+      <div className="grid-3">
+        <div className="field">
+          <label>Bán kính đi lại</label>
+          <input
+            className="input"
+            type="number"
+            step="0.1"
+            min={0.1}
+            value={animal.wanderRadius}
+            onChange={(e) => onChange({ ...animal, wanderRadius: num(e.target.value, 2.5) })}
+          />
+        </div>
+        <div className="field">
+          <label>Tốc độ di chuyển</label>
+          <input
+            className="input"
+            type="number"
+            step="0.1"
+            min={0.1}
+            value={animal.moveSpeed}
+            onChange={(e) => onChange({ ...animal, moveSpeed: num(e.target.value, 1.3) })}
+          />
+        </div>
+        <div className="field">
+          <label>Vật phẩm rơi (dropItemId)</label>
+          <input
+            className="input"
+            list="mlw-animal-drops"
+            placeholder="vd: egg"
+            value={animal.dropItemId}
+            onChange={(e) => onChange({ ...animal, dropItemId: e.target.value.trim() })}
+          />
+          <datalist id="mlw-animal-drops">
+            {allItems.map((i) => (
+              <option key={i.itemId} value={i.itemId}>
+                {i.displayName}
+              </option>
+            ))}
+          </datalist>
+        </div>
+      </div>
+
+      <div className="grid-3">
+        <div className="field">
+          <label>Tin cậy khởi đầu</label>
+          <input
+            className="input"
+            type="number"
+            min={0}
+            max={100}
+            value={animal.initialTrust}
+            onChange={(e) => onChange({ ...animal, initialTrust: num(e.target.value, 30) })}
+          />
+        </div>
+        <div className="field">
+          <label>Tăng tin cậy / ngày</label>
+          <input
+            className="input"
+            type="number"
+            min={0}
+            value={animal.petTrustGain}
+            onChange={(e) => onChange({ ...animal, petTrustGain: num(e.target.value, 5) })}
+          />
+        </div>
+        <div className="grid-2">
+          <div className="field">
+            <label>Hồi HP</label>
+            <input
+              className="input"
+              type="number"
+              value={animal.restoreHp}
+              onChange={(e) => onChange({ ...animal, restoreHp: num(e.target.value) })}
+            />
+          </div>
+          <div className="field">
+            <label>Stamina</label>
+            <input
+              className="input"
+              type="number"
+              value={animal.restoreStamina}
+              onChange={(e) => onChange({ ...animal, restoreStamina: num(e.target.value) })}
+            />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
