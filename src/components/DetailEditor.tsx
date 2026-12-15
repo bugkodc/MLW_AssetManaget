@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react';
 import type { StorageAdapter } from '../adapters/storage';
 import {
   ANIMAL_KIND_LABELS,
+  COOK_GROUP_LABELS,
   EMOTION_LABELS,
   inferItemGroup,
   ITEM_GROUP_LABELS,
@@ -11,6 +12,7 @@ import {
   type AssetManifestEntry,
   type CategoryId,
   type ConceptMetaEntry,
+  type CookGroup,
   type DialogueEmotion,
   type ItemDefinition,
   type ItemGroup,
@@ -348,7 +350,7 @@ function RecipeForm({
     <section className="card">
       <h3 className="card-title">{isCook ? 'Công thức Nấu ăn (Theo thứ tự)' : 'Công thức Craft (Lưới 3×3)'}</h3>
 
-      <div className="grid-2">
+      <div className={isCook ? 'grid-3' : 'grid-2'}>
         <div className="field">
           <label>Tên công thức</label>
           <input
@@ -372,6 +374,22 @@ function RecipeForm({
             onChange={(e) => onChange({ ...recipe, id: e.target.value.trim() })}
           />
         </div>
+        {isCook && (
+          <div className="field">
+            <label>Nhóm món ăn</label>
+            <select
+              className="select"
+              value={recipe.cookGroup ?? 'co_ban'}
+              onChange={(e) => onChange({ ...recipe, cookGroup: e.target.value as CookGroup })}
+            >
+              {(Object.keys(COOK_GROUP_LABELS) as CookGroup[]).map((g) => (
+                <option key={g} value={g}>
+                  {COOK_GROUP_LABELS[g]}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       <div className="grid-3">

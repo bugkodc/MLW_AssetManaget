@@ -47,9 +47,37 @@ export interface CraftGridSlot {
   amount: number;
 }
 
+export type CookGroup =
+  | 'co_ban'
+  | 'com_xoi'
+  | 'lau_sup'
+  | 'nuong'
+  | 'mi_pho'
+  | 'con_trung'
+  | 'hai_san'
+  | 'banh_chien'
+  | 'chum_nia'
+  | 'trang_mieng'
+  | 'huyen_thoai';
+
+export const COOK_GROUP_LABELS: Record<CookGroup, string> = {
+  co_ban: 'Cơ bản (Làng Giấy)',
+  com_xoi: 'Cơm, Xôi & Cháo',
+  lau_sup: 'Lẩu, Súp & Canh Hầm',
+  nuong: 'Đồ Nướng & Bít Tết',
+  mi_pho: 'Mì, Phở & Bún',
+  con_trung: 'Côn Trùng & Đầm Lầy',
+  hai_san: 'Hải Sản Dị Giới',
+  banh_chien: 'Bánh & Đồ Chiên',
+  chum_nia: 'Phơi Nia & Chum Ủ',
+  trang_mieng: 'Tráng Miệng & Đồ Uống',
+  huyen_thoai: 'Full Course & Boss',
+};
+
 export interface RecipeDefinition {
   id: string;
   displayName: string;
+  cookGroup?: CookGroup;
   equipment: string;
   equipmentName: string;
   kind: 0 | 1; // 0 = Craft, 1 = Cook

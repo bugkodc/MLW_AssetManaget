@@ -15,6 +15,7 @@ import { Sidebar } from './components/Sidebar';
 import {
   ANIMAL_KIND_LABELS,
   CATEGORY_LABELS,
+  COOK_GROUP_LABELS,
   defaultMetaEntry,
   inferItemGroup,
   ITEM_GROUP_LABELS,
@@ -24,6 +25,7 @@ import {
   type AnimalKind,
   type CategoryId,
   type ConceptMetaEntry,
+  type CookGroup,
   type DatasetKey,
   type ItemDefinition,
   type ItemGroup,
@@ -74,6 +76,7 @@ function createBlankRecord(category: CategoryId, presetGroup?: string): Editable
       return {
         id: '',
         displayName: '',
+        cookGroup: (presetGroup as CookGroup | undefined) ?? 'co_ban',
         equipment: 'clay_pot',
         equipmentName: 'Nồi đất',
         kind: 1,
@@ -260,6 +263,7 @@ export function App() {
             id: x.id,
             title: x.displayName,
             subtitle: `${x.hours}h · Bán ${x.sellPrice} xu · +${x.restoreStamina} TL`,
+            groupKey: x.cookGroup ?? 'co_ban',
             record: x,
           }));
         break;
@@ -355,6 +359,16 @@ export function App() {
         .map((key) => ({
           key,
           label: ANIMAL_KIND_LABELS[key],
+          rows: rows.filter((r) => r.groupKey === key),
+        }));
+    }
+    if (category === 'cook') {
+      const order = Object.keys(COOK_GROUP_LABELS) as CookGroup[];
+      return order
+        .filter((key) => groupFilter === 'all' || groupFilter === key)
+        .map((key) => ({
+          key,
+          label: COOK_GROUP_LABELS[key],
           rows: rows.filter((r) => r.groupKey === key),
         }));
     }
@@ -610,7 +624,7 @@ export function App() {
               <option value="ready">Đã có trong Unity</option>
             </select>
 
-            {(category === 'items' || category === 'animals') && (
+            {(category === 'items' || category === 'animals' || category === 'cook') && (
               <select
                 className="filter-select"
                 value={groupFilter}
@@ -623,11 +637,17 @@ export function App() {
                         {ITEM_GROUP_LABELS[g]}
                       </option>
                     ))
-                  : (Object.keys(ANIMAL_KIND_LABELS) as AnimalKind[]).map((k) => (
-                      <option key={k} value={k}>
-                        {ANIMAL_KIND_LABELS[k]}
-                      </option>
-                    ))}
+                  : category === 'animals'
+                    ? (Object.keys(ANIMAL_KIND_LABELS) as AnimalKind[]).map((k) => (
+                        <option key={k} value={k}>
+                          {ANIMAL_KIND_LABELS[k]}
+                        </option>
+                      ))
+                    : (Object.keys(COOK_GROUP_LABELS) as CookGroup[]).map((c) => (
+                        <option key={c} value={c}>
+                          {COOK_GROUP_LABELS[c]}
+                        </option>
+                      ))}
               </select>
             )}
           </div>
