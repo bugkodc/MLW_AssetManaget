@@ -2,7 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { resolveSafeConceptPath } from '../server/local-api';
 import { metaKey } from '../src/types/schema';
-import { slugifyId, validateItem, validateRecipe, validateStory } from '../src/utils/validation';
+import { aggregateGridToInputs, emptyCraftGrid, slugifyId, validateItem, validateRecipe, validateStory } from '../src/utils/validation';
 
 describe('local-api path safety', () => {
   const root = path.resolve('/tmp/concept-art');
@@ -73,5 +73,18 @@ describe('validation & helpers', () => {
     expect(validateStory(scene, [])).toBeNull();
     expect(validateStory({ ...scene, title: '' }, [])).toContain('không được để trống');
     expect(validateStory(scene, [scene])).toContain('đã tồn tại');
+  });
+
+  it('aggregates 3x3 craft grid slots into Unity inputs list', () => {
+    const grid = emptyCraftGrid();
+    grid[0] = { itemId: 'wood', amount: 1 };
+    grid[4] = { itemId: 'wood', amount: 2 };
+    grid[8] = { itemId: 'stone', amount: 1 };
+    const names = new Map([['wood', 'Gỗ mít'], ['stone', 'Đá cuội']]);
+    const inputs = aggregateGridToInputs(grid, names);
+    expect(inputs).toEqual([
+      { itemId: 'wood', alternatives: [], label: 'Gỗ mít', amount: 3 },
+      { itemId: 'stone', alternatives: [], label: 'Đá cuội', amount: 1 },
+    ]);
   });
 });

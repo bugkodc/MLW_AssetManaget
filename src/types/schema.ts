@@ -18,6 +18,12 @@ export interface IngredientStack {
   alternatives: string[];
   label: string;
   amount: number;
+  stepNote?: string;
+}
+
+export interface CraftGridSlot {
+  itemId: string;
+  amount: number;
 }
 
 export interface RecipeDefinition {
@@ -28,6 +34,9 @@ export interface RecipeDefinition {
   kind: 0 | 1; // 0 = Craft, 1 = Cook
   hours: number;
   inputs: IngredientStack[];
+  craftShaped?: boolean;
+  craftGrid?: CraftGridSlot[]; // 9 slots (3x3), index 0..8
+  orderedSteps?: boolean; // Cook: ingredients must be added in order
   outputItemId: string;
   outputName: string;
   outputQty: number;

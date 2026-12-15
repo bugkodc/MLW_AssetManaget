@@ -541,6 +541,114 @@ textarea {
   align-items: center;
 }
 
+/* 3x3 Craft Grid & Ordered Cook Steps */
+.craft-layout {
+  display: grid;
+  grid-template-columns: 246px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.craft-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 76px);
+  gap: 8px;
+}
+
+.craft-cell {
+  width: 76px;
+  height: 76px;
+  border: 1.5px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg);
+  padding: 6px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: left;
+  position: relative;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.craft-cell:hover {
+  border-color: #bfb9ab;
+}
+
+.craft-cell.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.craft-cell.filled {
+  background: var(--surface);
+}
+
+.craft-cell.filled.active {
+  background: var(--accent-soft);
+}
+
+.craft-slot-num {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.craft-slot-item {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.craft-slot-qty {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.craft-slot-editor {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 12px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cook-step-row {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cook-step-top {
+  display: grid;
+  grid-template-columns: auto 1.3fr 1.1fr 74px auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.step-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
 /* Concept Art */
 .dropzone {
   border: 1.5px dashed #cbc6b9;

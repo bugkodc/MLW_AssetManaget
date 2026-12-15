@@ -1,6 +1,8 @@
 import type {
   AnimalDefinition,
   CategoryId,
+  CraftGridSlot,
+  IngredientStack,
   ItemDefinition,
   NpcDefinition,
   OutfitDefinition,
@@ -8,6 +10,39 @@ import type {
   StorySceneDefinition,
   StudioBundle,
 } from '../types/schema';
+
+export function emptyCraftGrid(): CraftGridSlot[] {
+  return Array.from({ length: 9 }, () => ({ itemId: '', amount: 0 }));
+}
+
+export function normalizeCraftGrid(grid?: CraftGridSlot[]): CraftGridSlot[] {
+  const base = emptyCraftGrid();
+  if (!grid) return base;
+  for (let i = 0; i < 9; i++) {
+    if (grid[i]?.itemId) {
+      base[i] = { itemId: grid[i].itemId, amount: Math.max(1, grid[i].amount || 1) };
+    }
+  }
+  return base;
+}
+
+export function aggregateGridToInputs(
+  grid: CraftGridSlot[],
+  itemNameMap: Map<string, string>
+): IngredientStack[] {
+  const totals = new Map<string, number>();
+  for (const slot of grid) {
+    const id = slot.itemId.trim();
+    if (!id) continue;
+    totals.set(id, (totals.get(id) ?? 0) + Math.max(1, slot.amount || 1));
+  }
+  return Array.from(totals.entries()).map(([itemId, amount]) => ({
+    itemId,
+    alternatives: [],
+    label: itemNameMap.get(itemId) ?? itemId,
+    amount,
+  }));
+}
 
 export function slugifyId(input: string): string {
   return input

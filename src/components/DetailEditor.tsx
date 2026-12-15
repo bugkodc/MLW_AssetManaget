@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react';
 import type { StorageAdapter } from '../adapters/storage';
 import {
@@ -13,7 +14,7 @@ import {
   type RecipeDefinition,
   type StorySceneDefinition,
 } from '../types/schema';
-import { slugifyId } from '../utils/validation';
+import { aggregateGridToInputs, emptyCraftGrid, normalizeCraftGrid, slugifyId } from '../utils/validation';
 import { AnimationPlanSection } from './AnimationPlanSection';
 import { ConceptArtSection } from './ConceptArtSection';
 
@@ -283,17 +284,47 @@ function RecipeForm({
   allItems: ItemDefinition[];
   onChange: (next: RecipeDefinition) => void;
 }) {
-  const prefix = recipe.kind === 1 ? 'cook_' : 'craft_';
+  const [activeSlot, setActiveSlot] = useState(0);
+  const isCook = recipe.kind === 1;
+  const prefix = isCook ? 'cook_' : 'craft_';
   const itemNameMap = new Map(allItems.map((i) => [i.itemId, i.displayName]));
+  const grid = normalizeCraftGrid(recipe.craftGrid);
+  const currentSlot = grid[activeSlot];
 
   const updateInput = (index: number, patch: Partial<RecipeDefinition['inputs'][number]>) => {
     const inputs = recipe.inputs.map((row, idx) => (idx === index ? { ...row, ...patch } : row));
     onChange({ ...recipe, inputs });
   };
 
+  const moveInput = (index: number, dir: -1 | 1) => {
+    const nextIdx = index + dir;
+    if (nextIdx < 0 || nextIdx >= recipe.inputs.length) return;
+    const copy = [...recipe.inputs];
+    const [moved] = copy.splice(index, 1);
+    copy.splice(nextIdx, 0, moved);
+    onChange({ ...recipe, inputs: copy });
+  };
+
+  const updateGridSlot = (slotIdx: number, itemId: string, amount: number) => {
+    const nextGrid = grid.map((s, idx) =>
+      idx === slotIdx ? { itemId: itemId.trim(), amount: itemId.trim() ? Math.max(1, amount) : 0 } : s
+    );
+    const aggregated = aggregateGridToInputs(nextGrid, itemNameMap);
+    onChange({
+      ...recipe,
+      craftShaped: recipe.craftShaped ?? true,
+      craftGrid: nextGrid,
+      inputs: aggregated.length > 0 ? aggregated : recipe.inputs,
+    });
+  };
+
+  const clearGrid = () => {
+    onChange({ ...recipe, craftGrid: emptyCraftGrid(), inputs: [] });
+  };
+
   return (
     <section className="card">
-      <h3 className="card-title">{recipe.kind === 1 ? 'Công thức Nấu ăn' : 'Công thức Craft'}</h3>
+      <h3 className="card-title">{isCook ? 'Công thức Nấu ăn (Theo thứ tự)' : 'Công thức Craft (Lưới 3×3)'}</h3>
 
       <div className="grid-2">
         <div className="field">
@@ -428,64 +459,189 @@ function RecipeForm({
         </div>
       </div>
 
-      <div className="field">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <label>Nguyên liệu đầu vào</label>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() =>
-              onChange({
-                ...recipe,
-                inputs: [...recipe.inputs, { itemId: '', alternatives: [], label: '', amount: 1 }],
-              })
-            }
-          >
-            <Plus size={13} /> Thêm nguyên liệu
-          </button>
-        </div>
-        <div className="ingredient-list">
-          {recipe.inputs.map((ing, idx) => (
-            <div key={idx} className="ingredient-row">
-              <input
-                className="input"
-                list="mlw-item-ids"
-                placeholder="Item ID (vd: rice)"
-                value={ing.itemId}
-                onChange={(e) => {
-                  const itemId = e.target.value.trim();
-                  updateInput(idx, { itemId, label: itemNameMap.get(itemId) ?? ing.label });
-                }}
-              />
-              <input
-                className="input"
-                placeholder="Nhãn hiển thị"
-                value={ing.label}
-                onChange={(e) => updateInput(idx, { label: e.target.value })}
-              />
-              <input
-                className="input"
-                type="number"
-                min={1}
-                value={ing.amount}
-                onChange={(e) => updateInput(idx, { amount: num(e.target.value, 1) })}
-              />
-              <button
-                type="button"
-                className="btn btn-sm btn-danger"
-                onClick={() =>
-                  onChange({
-                    ...recipe,
-                    inputs: recipe.inputs.filter((_, i) => i !== idx),
-                  })
-                }
-              >
-                <Trash2 size={13} />
+      {!isCook ? (
+        <div className="field" style={{ gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <label style={{ fontWeight: 600, color: 'var(--text)' }}>Lưới Craft 9 ô (3×3)</label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <label className="checkbox-row" style={{ paddingTop: 0 }}>
+                <input
+                  type="checkbox"
+                  checked={recipe.craftShaped ?? true}
+                  onChange={(e) => onChange({ ...recipe, craftShaped: e.target.checked })}
+                />
+                Yêu cầu đúng vị trí (Shaped)
+              </label>
+              <button type="button" className="btn btn-sm" onClick={clearGrid}>
+                Xóa lưới
               </button>
             </div>
-          ))}
+          </div>
+
+          <div className="craft-layout">
+            <div className="craft-grid">
+              {grid.map((slot, idx) => {
+                const label = slot.itemId ? itemNameMap.get(slot.itemId) ?? slot.itemId : '';
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    className={`craft-cell ${activeSlot === idx ? 'active' : ''} ${slot.itemId ? 'filled' : ''}`}
+                    onClick={() => setActiveSlot(idx)}
+                  >
+                    <span className="craft-slot-num">Ô {idx + 1}</span>
+                    {slot.itemId && <span className="craft-slot-qty">×{slot.amount}</span>}
+                    <span className="craft-slot-item">{label || 'Trống'}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="craft-slot-editor">
+              <div style={{ fontSize: 12.5, fontWeight: 600 }}>Chỉnh Ô {activeSlot + 1}</div>
+              <div className="field">
+                <label>Item đặt vào ô</label>
+                <input
+                  className="input"
+                  list="mlw-item-ids"
+                  placeholder="Chọn hoặc nhập Item ID (vd: wood)"
+                  value={currentSlot.itemId}
+                  onChange={(e) => updateGridSlot(activeSlot, e.target.value, currentSlot.amount || 1)}
+                />
+              </div>
+              <div className="grid-2">
+                <div className="field">
+                  <label>Số lượng</label>
+                  <input
+                    className="input"
+                    type="number"
+                    min={1}
+                    disabled={!currentSlot.itemId}
+                    value={currentSlot.itemId ? currentSlot.amount : 0}
+                    onChange={(e) => updateGridSlot(activeSlot, currentSlot.itemId, num(e.target.value, 1))}
+                  />
+                </div>
+                <div className="field" style={{ justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger"
+                    disabled={!currentSlot.itemId}
+                    onClick={() => updateGridSlot(activeSlot, '', 0)}
+                  >
+                    Xóa ô này
+                  </button>
+                </div>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                Tổng nguyên liệu tự đồng bộ sang Unity:{' '}
+                {recipe.inputs.length > 0
+                  ? recipe.inputs.map((i) => `${i.label || i.itemId} ×${i.amount}`).join(', ')
+                  : 'Chưa có nguyên liệu'}
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="field" style={{ gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <label style={{ fontWeight: 600, color: 'var(--text)' }}>Thứ tự nấu ăn ({recipe.inputs.length} bước)</label>
+              <label className="checkbox-row" style={{ paddingTop: 0 }}>
+                <input
+                  type="checkbox"
+                  checked={recipe.orderedSteps ?? true}
+                  onChange={(e) => onChange({ ...recipe, orderedSteps: e.target.checked })}
+                />
+                Bắt buộc đúng thứ tự
+              </label>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={() =>
+                onChange({
+                  ...recipe,
+                  orderedSteps: recipe.orderedSteps ?? true,
+                  inputs: [...recipe.inputs, { itemId: '', alternatives: [], label: '', amount: 1, stepNote: '' }],
+                })
+              }
+            >
+              <Plus size={13} /> Thêm bước
+            </button>
+          </div>
+
+          <div className="ingredient-list">
+            {recipe.inputs.map((ing, idx) => (
+              <div key={idx} className="cook-step-row">
+                <div className="cook-step-top">
+                  <span className="step-badge">Bước {idx + 1}</span>
+                  <input
+                    className="input"
+                    list="mlw-item-ids"
+                    placeholder="Item ID (vd: rice)"
+                    value={ing.itemId}
+                    onChange={(e) => {
+                      const itemId = e.target.value.trim();
+                      updateInput(idx, { itemId, label: itemNameMap.get(itemId) ?? ing.label });
+                    }}
+                  />
+                  <input
+                    className="input"
+                    placeholder="Tên nguyên liệu"
+                    value={ing.label}
+                    onChange={(e) => updateInput(idx, { label: e.target.value })}
+                  />
+                  <input
+                    className="input"
+                    type="number"
+                    min={1}
+                    value={ing.amount}
+                    onChange={(e) => updateInput(idx, { amount: num(e.target.value, 1) })}
+                  />
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={idx === 0}
+                      title="Đưa lên"
+                      onClick={() => moveInput(idx, -1)}
+                    >
+                      <ArrowUp size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={idx === recipe.inputs.length - 1}
+                      title="Đưa xuống"
+                      onClick={() => moveInput(idx, 1)}
+                    >
+                      <ArrowDown size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-danger"
+                      onClick={() =>
+                        onChange({
+                          ...recipe,
+                          inputs: recipe.inputs.filter((_, i) => i !== idx),
+                        })
+                      }
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </div>
+                <input
+                  className="input"
+                  placeholder="Thao tác bước này (vd: Cho vào nồi đun sôi, đảo đều, nêm gia vị...)"
+                  value={ing.stepNote ?? ''}
+                  onChange={(e) => updateInput(idx, { stepNote: e.target.value })}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <datalist id="mlw-item-ids">
         {allItems.map((i) => (
