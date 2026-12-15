@@ -2,15 +2,36 @@ export type CategoryId = 'items' | 'cook' | 'craft' | 'outfits' | 'npcs' | 'anim
 
 export type ProductionStatus = 'idea' | 'concept' | 'modeling' | 'ready';
 
+export type ItemGroup = 'seed' | 'crop' | 'material' | 'food' | 'tool' | 'other';
+
 export interface ItemDefinition {
   itemId: string;
   displayName: string;
+  group?: ItemGroup;
   initial: number;
   buyPrice?: number;
   sellPrice: number;
   restoreHp: number;
   restoreStamina: number;
   isSeed: boolean;
+}
+
+export const ITEM_GROUP_LABELS: Record<ItemGroup, string> = {
+  seed: 'Hạt giống',
+  crop: 'Nông sản & Thủy sản',
+  material: 'Nguyên liệu & Khoáng sản',
+  food: 'Món ăn & Đồ uống',
+  tool: 'Nông cụ & Dụng cụ',
+  other: 'Khác',
+};
+
+export function inferItemGroup(item: ItemDefinition): ItemGroup {
+  if (item.group) return item.group;
+  if (item.isSeed || item.itemId.endsWith('_seed')) return 'seed';
+  if (item.restoreHp > 0 || item.restoreStamina > 0) return 'food';
+  if (item.itemId.startsWith('fish_') || item.itemId === 'egg') return 'crop';
+  if (item.itemId.startsWith('tool_') || item.itemId === 'clay_pot' || item.itemId === 'jar') return 'tool';
+  return 'material';
 }
 
 export interface IngredientStack {
@@ -67,10 +88,12 @@ export interface NpcDefinition {
   dialogLines: string[];
 }
 
+export type AnimalKind = 'animal' | 'critter' | 'enemy';
+
 export interface AnimalDefinition {
   species: string;
   displayName: string;
-  kind?: 'animal' | 'critter';
+  kind?: AnimalKind;
   prompt: string;
   wanderRadius: number;
   moveSpeed: number;
@@ -80,6 +103,12 @@ export interface AnimalDefinition {
   restoreStamina: number;
   dropItemId: string;
 }
+
+export const ANIMAL_KIND_LABELS: Record<AnimalKind, string> = {
+  animal: 'Vật nuôi',
+  critter: 'Côn trùng & Sinh vật',
+  enemy: 'Quái vật & Boss',
+};
 
 export type DialogueEmotion = 'binh_thuong' | 'vui' | 'ngac_nhien' | 'buon' | 'tuc_gian' | 'suy_nghi';
 

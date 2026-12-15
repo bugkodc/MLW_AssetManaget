@@ -2,13 +2,18 @@ import { useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react';
 import type { StorageAdapter } from '../adapters/storage';
 import {
+  ANIMAL_KIND_LABELS,
   EMOTION_LABELS,
+  inferItemGroup,
+  ITEM_GROUP_LABELS,
   type AnimalDefinition,
+  type AnimalKind,
   type AssetManifestEntry,
   type CategoryId,
   type ConceptMetaEntry,
   type DialogueEmotion,
   type ItemDefinition,
+  type ItemGroup,
   type NpcDefinition,
   type OutfitDefinition,
   type RecipeDefinition,
@@ -180,7 +185,7 @@ function ItemForm({
   return (
     <section className="card">
       <h3 className="card-title">Thông số Item</h3>
-      <div className="grid-2">
+      <div className="grid-3">
         <div className="field">
           <label>Tên hiển thị</label>
           <input
@@ -203,6 +208,23 @@ function ItemForm({
             value={item.itemId}
             onChange={(e) => onChange({ ...item, itemId: e.target.value.trim() })}
           />
+        </div>
+        <div className="field">
+          <label>Nhóm Item</label>
+          <select
+            className="select"
+            value={inferItemGroup(item)}
+            onChange={(e) => {
+              const group = e.target.value as ItemGroup;
+              onChange({ ...item, group, isSeed: group === 'seed' ? true : item.isSeed });
+            }}
+          >
+            {(Object.keys(ITEM_GROUP_LABELS) as ItemGroup[]).map((g) => (
+              <option key={g} value={g}>
+                {ITEM_GROUP_LABELS[g]}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -915,10 +937,13 @@ function AnimalForm({
           <select
             className="select"
             value={animal.kind ?? 'animal'}
-            onChange={(e) => onChange({ ...animal, kind: e.target.value as 'animal' | 'critter' })}
+            onChange={(e) => onChange({ ...animal, kind: e.target.value as AnimalKind })}
           >
-            <option value="animal">Động vật</option>
-            <option value="critter">Côn trùng / Sinh vật nhỏ</option>
+            {(Object.keys(ANIMAL_KIND_LABELS) as AnimalKind[]).map((k) => (
+              <option key={k} value={k}>
+                {ANIMAL_KIND_LABELS[k]}
+              </option>
+            ))}
           </select>
         </div>
       </div>

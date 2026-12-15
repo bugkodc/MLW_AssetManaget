@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Github, Image as ImageIcon, Plus, Search } from 'lucide-react';
+import { ChevronDown, ChevronRight, Github, Image as ImageIcon, Plus, Search } from 'lucide-react';
 import { GitHubStorageAdapter } from './adapters/githubAdapter';
 import { isLocalApiAvailable, LocalStorageAdapter } from './adapters/localAdapter';
 import {
@@ -13,15 +13,20 @@ import { DetailEditor, type EditableRecord } from './components/DetailEditor';
 import { GitHubModal } from './components/GitHubModal';
 import { Sidebar } from './components/Sidebar';
 import {
+  ANIMAL_KIND_LABELS,
   CATEGORY_LABELS,
   defaultMetaEntry,
+  inferItemGroup,
+  ITEM_GROUP_LABELS,
   metaKey,
   STATUS_LABELS,
   type AnimalDefinition,
+  type AnimalKind,
   type CategoryId,
   type ConceptMetaEntry,
   type DatasetKey,
   type ItemDefinition,
+  type ItemGroup,
   type NpcDefinition,
   type OutfitDefinition,
   type ProductionStatus,
@@ -45,22 +50,26 @@ interface ListRow {
   id: string;
   title: string;
   subtitle: string;
+  groupKey?: string;
   record: EditableRecord;
 }
 
-function createBlankRecord(category: CategoryId): EditableRecord {
+function createBlankRecord(category: CategoryId, presetGroup?: string): EditableRecord {
   switch (category) {
-    case 'items':
+    case 'items': {
+      const group = (presetGroup as ItemGroup | undefined) ?? 'material';
       return {
         itemId: '',
         displayName: '',
+        group,
         initial: 0,
         buyPrice: 0,
         sellPrice: 10,
         restoreHp: 0,
         restoreStamina: 0,
-        isSeed: false,
+        isSeed: group === 'seed',
       } satisfies ItemDefinition;
+    }
     case 'cook':
       return {
         id: '',
@@ -122,7 +131,7 @@ function createBlankRecord(category: CategoryId): EditableRecord {
       return {
         species: '',
         displayName: '',
-        kind: 'animal',
+        kind: (presetGroup as AnimalKind | undefined) ?? 'animal',
         prompt: '[E] Vuốt ve',
         wanderRadius: 2.5,
         moveSpeed: 1.3,
@@ -155,6 +164,7 @@ export function App() {
   const [category, setCategory] = useState<CategoryId>('items');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | ProductionStatus>('all');
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isNew, setIsNew] = useState(false);
 
@@ -238,6 +248,7 @@ export function App() {
           id: x.itemId,
           title: x.displayName,
           subtitle: `Bán ${x.sellPrice} xu${x.restoreStamina ? ` · +${x.restoreStamina} TL` : ''}`,
+          groupKey: inferItemGroup(x),
           record: x,
         }));
         break;
@@ -281,7 +292,8 @@ export function App() {
         list = bundle.animals.animals.map((x) => ({
           id: x.species,
           title: x.displayName,
-          subtitle: `${x.kind === 'critter' ? 'Côn trùng' : 'Động vật'} · Tốc độ ${x.moveSpeed}`,
+          subtitle: `Tốc độ ${x.moveSpeed} · Bán kính ${x.wanderRadius}`,
+          groupKey: x.kind ?? 'animal',
           record: x,
         }));
         break;
@@ -314,13 +326,37 @@ export function App() {
     setFormError(null);
   };
 
-  const handleAddNew = () => {
+  const handleAddNew = (presetGroup?: string) => {
     setSelectedId(null);
     setIsNew(true);
-    setDraft(createBlankRecord(category));
+    setDraft(createBlankRecord(category, presetGroup));
     setDraftMeta(defaultMetaEntry());
     setDirty(true);
     setFormError(null);
+  };
+
+  const groupedSections = useMemo(() => {
+    if (category === 'items') {
+      const order: ItemGroup[] = ['seed', 'crop', 'material', 'food', 'tool', 'other'];
+      return order.map((key) => ({
+        key,
+        label: ITEM_GROUP_LABELS[key],
+        rows: rows.filter((r) => r.groupKey === key),
+      }));
+    }
+    if (category === 'animals') {
+      const order: AnimalKind[] = ['animal', 'critter', 'enemy'];
+      return order.map((key) => ({
+        key,
+        label: ANIMAL_KIND_LABELS[key],
+        rows: rows.filter((r) => r.groupKey === key),
+      }));
+    }
+    return null;
+  }, [category, rows]);
+
+  const toggleGroup = (key: string) => {
+    setCollapsedGroups((prev) => ({ ...prev, [`${category}:${key}`]: !prev[`${category}:${key}`] }));
   };
 
   const handleSelectCategory = (cat: CategoryId) => {
@@ -528,7 +564,7 @@ export function App() {
             <button
               type="button"
               className="btn btn-primary btn-sm"
-              onClick={handleAddNew}
+              onClick={() => handleAddNew()}
               disabled={!bundle}
             >
               <Plus size={14} /> Thêm mới
@@ -572,6 +608,56 @@ export function App() {
             </div>
           ) : rows.length === 0 ? (
             <div className="empty-state">Không có mục nào khớp bộ lọc.</div>
+          ) : groupedSections ? (
+            groupedSections.map((sec) => {
+              const isCollapsed = Boolean(collapsedGroups[`${category}:${sec.key}`]);
+              return (
+                <div key={sec.key} className="group-block">
+                  <div className="group-header">
+                    <button type="button" className="group-toggle" onClick={() => toggleGroup(sec.key)}>
+                      {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                      <span>{sec.label}</span>
+                      <span className="count-pill">{sec.rows.length}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="group-add-btn"
+                      title={`Thêm vào ${sec.label}`}
+                      onClick={() => handleAddNew(sec.key)}
+                    >
+                      <Plus size={12} /> Thêm
+                    </button>
+                  </div>
+                  {!isCollapsed &&
+                    sec.rows.map((row) => {
+                      const meta = bundle.meta.entries[metaKey(category, row.id)] ?? defaultMetaEntry();
+                      return (
+                        <button
+                          key={row.id}
+                          type="button"
+                          className={`item-card ${!isNew && selectedId === row.id ? 'selected' : ''}`}
+                          onClick={() => selectRow(row)}
+                        >
+                          <div className="item-card-top">
+                            <span className="item-name">{row.title}</span>
+                            <span className={`status-badge status-${meta.status}`}>
+                              {STATUS_LABELS[meta.status]}
+                            </span>
+                          </div>
+                          <div className="item-meta-line">
+                            <span>{row.subtitle}</span>
+                            {meta.conceptImages.length > 0 && (
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                                <ImageIcon size={12} /> {meta.conceptImages.length}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                </div>
+              );
+            })
           ) : (
             rows.map((row) => {
               const meta = bundle.meta.entries[metaKey(category, row.id)] ?? defaultMetaEntry();
@@ -638,7 +724,7 @@ export function App() {
               để theo dõi tiến độ dựng model 3D.
             </p>
             {bundle && (
-              <button type="button" className="btn btn-primary" onClick={handleAddNew}>
+              <button type="button" className="btn btn-primary" onClick={() => handleAddNew()}>
                 <Plus size={15} /> Tạo {CATEGORY_LABELS[category]} mới
               </button>
             )}
